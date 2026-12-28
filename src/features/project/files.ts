@@ -5,13 +5,19 @@ import { useProject, activeTrack } from '@/stores/project'
 import { setEditor, reportError, close } from '@/stores/editor'
 import { copyNote, endTick } from '@/core/project'
 import { switchProject } from './session'
+import { open } from '@/stores/playback'
 
 export const input = createRef<HTMLInputElement>()
+export const audioFormats = '.mp3,.wav,.m4a,.aac,.ogg,.opus,.webm,.flac'
 let request = 0
 export async function load(file: File) {
   const token = ++request
   const original = useProject.getState().project
   try {
+    if (audioFormats.split(',').some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      open('transcribe', file)
+      return
+    }
     if (/\.txt$/i.test(file.name)) {
       if (file.size > 8_000_000) throw Error('텍스트 파일은 8 MB까지 열 수 있습니다.')
       const [{ importText }, text] = await Promise.all([import('@/features/ai/draft'), file.text()])

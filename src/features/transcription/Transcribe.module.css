@@ -1,0 +1,259 @@
+.panel,
+.settings,
+.source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.panel svg {
+  width: 16px;
+  height: 16px;
+}
+.model {
+  display: grid;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.model svg {
+  width: 15px;
+  height: 15px;
+}
+.model p {
+  margin: 0;
+  word-break: keep-all;
+}
+.model .row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.model .row > button {
+  flex: 1;
+  font-size: 12px;
+}
+.row,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.row button,
+.analysis button {
+  height: 38px;
+  padding: 0 8px;
+  font-weight: 600;
+}
+.row button:not(:global(.primary)),
+.analysis button {
+  background: #ffffff0b;
+  border: 1px solid #ffffff12;
+}
+.row button:not(:global(.primary)):hover:enabled,
+.analysis button:hover {
+  background: #ffffff15;
+}
+.row button[aria-pressed='true']:not(:global(.primary)) {
+  color: var(--mint);
+  border-color: #63e4bf73;
+  background: #63e4bf13;
+}
+.source {
+  padding: 12px;
+  gap: 9px;
+  background: var(--bg);
+  border: 1px dashed #434855;
+  border-radius: 10px;
+}
+.caption {
+  text-align: center;
+  font-size: 12px;
+  color: #b1b8c5;
+}
+.info,
+.times,
+.result,
+.analysis,
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wave b {
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.info small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.timeline {
+  position: relative;
+  touch-action: none;
+  cursor: ew-resize;
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.wave canvas {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+.range {
+  position: absolute;
+  inset-block: 0;
+  border-inline: 2px solid var(--mint);
+  background: #63e4bf10;
+  box-shadow: 0 0 0 500px #11151bc9;
+  pointer-events: none;
+}
+.range::before,
+.range::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--mint);
+  width: 6px;
+  height: 22px;
+  border-radius: 3px;
+}
+.range::before {
+  left: -2px;
+}
+.range::after {
+  right: -2px;
+}
+.times {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  font-size: 12px;
+}
+.times label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: #bac0cd;
+}
+.times input,
+.times button {
+  border-radius: 5px;
+  height: 30px;
+}
+.times input {
+  width: 74px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.times button {
+  padding: 0 6px;
+  color: var(--mint);
+}
+@media (max-width: 370px) {
+  .times,
+  .times label {
+    gap: 3px;
+  }
+  .times input {
+    width: 63px;
+    font-size: 11px;
+  }
+  .times button {
+    padding: 0 2px;
+  }
+}
+.settings {
+  margin: 0;
+  padding: 0;
+  border: none;
+  gap: 9px;
+}
+.settings p,
+.source p {
+  margin: 0;
+  word-break: keep-all;
+}
+.grid {
+  gap: 12px 16px;
+}
+.grid label {
+  min-width: 0;
+  color: #bac0cd;
+  font-size: 12px;
+}
+.panel select,
+.grid input {
+  width: 100%;
+  min-width: 0;
+  height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+}
+.panel select {
+  background: var(--bg);
+  padding: 0 6px;
+}
+.grid select,
+.grid input {
+  display: block;
+  margin: 5px 0 0;
+}
+.grid output {
+  float: right;
+  color: var(--mint);
+}
+.check {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.check input {
+  margin: 0;
+}
+.result {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.result strong {
+  color: var(--mint);
+}
+.result select {
+  width: auto;
+}
+.analysis progress {
+  accent-color: var(--mint);
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+}
+.red {
+  color: #ff9199;
+  line-height: 1.6;
+}
+@media (max-width: 390px) {
+  .panel,
+  .panel button,
+  .panel select {
+    font-size: 12px;
+  }
+  .source {
+    padding: 8px;
+  }
+  .row button {
+    padding: 0 4px;
+  }
+}

@@ -7,6 +7,22 @@ import { preview } from 'vite'
 const server = await preview({ preview: { host: '127.0.0.1', port: 4181 } })
 const url = server.resolvedUrls.local[0]
 
+// Reuse the editor's 44.1 kHz stereo WAV header for deterministic audio input.
+function tones(header, frequencies) {
+  const rate = 44100
+  const frames = rate * 1.5
+  const buffer = Buffer.alloc(44 + frames * 4)
+  header.copy(buffer, 0, 0, 44)
+  buffer.writeUInt32LE(buffer.length - 8, 4)
+  buffer.writeUInt32LE(buffer.length - 44, 40)
+  for (let i = 0; i < frames; i++) {
+    const sample = frequencies.reduce((v, hz) => v + 6553 * Math.sin((2 * Math.PI * hz * i) / rate), 0)
+    buffer.writeInt16LE(sample, 44 + i * 4)
+    buffer.writeInt16LE(sample, 46 + i * 4)
+  }
+  return { name: 'tones.wav', mimeType: 'audio/wav', buffer }
+}
+
 // Inspect a black key away from the ruler and the octave labels.
 async function checkPianoKeys(page) {
   const canvas = page.locator('canvas')
@@ -47,6 +63,19 @@ try {
     acceptDownloads: true,
   })
   const page = await context.newPage()
+  const optional = /\/assets\/(polyphony\.worker-.*\.js|group1-shard1of1-.*\.bin|model-.*\.json)$/
+  const modelRequests = []
+  context.on('request', (request) => {
+    if (optional.test(request.url())) modelRequests.push(request.url())
+  })
+  const cachedAI = () =>
+    page
+      .evaluate(async () => {
+        const keys = await caches.keys()
+        const requests = await Promise.all(keys.map(async (name) => (await caches.open(name)).keys()))
+        return requests.flat().map((request) => request.url)
+      })
+      .then((urls) => urls.filter((url) => optional.test(url)))
   page.setDefaultTimeout(5000)
   page.on('pageerror', (e) => errors.push(e))
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
@@ -74,6 +103,7 @@ try {
     return [manifest.id, manifest.start_url, manifest.scope, new URL(worker.scope).pathname]
   })
   assert.deepEqual(identity, Array(4).fill('/midipad/'))
+  assert.deepEqual(await cachedAI(), [])
   await click('재생 (Space)')
   await page.waitForFunction(() => !document.querySelector('.time').textContent.includes('01:01:000'))
   await click('정지')
@@ -194,6 +224,7 @@ try {
   assert.equal(await button('Velocity').getAttribute('aria-pressed'), 'false')
   // Load a new dialog chunk and start a fresh conversion worker while offline.
   await click('환경 설정')
+  await page.getByText(/미설치 · 약 2.7 MB/).waitFor()
   await page.getByRole('button', { name: /다른 트랙 노트 표시/ }).waitFor()
   await click('닫기')
   await key('Control+k')
@@ -203,6 +234,122 @@ try {
   const offline = await download('표준 MIDI')
   const tracks = midi.parseMidi(offline.buffer).tracks
   assert.equal(tracks.filter((track) => track.some((event) => event.type === 'noteOn')).length, 2)
+  const dialog = page.locator('dialog')
+  // Use a virtual microphone while exercising the browser's own encoder and decoder.
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext()
+      const output = ctx.createMediaStreamDestination()
+      const tone = ctx.createOscillator()
+      tone.connect(output)
+      tone.start()
+      await ctx.resume()
+      window.testMic = { ctx, track: output.stream.getAudioTracks()[0] }
+      return output.stream
+    }
+  })
+  await click('오디오 → MIDI')
+  await click('마이크 녹음')
+  await dialog.getByText(/녹음 중 00:01/).waitFor()
+  await click('녹음 종료')
+  await click('MIDI로 변환')
+  await dialog.getByText('음표 1개', { exact: true }).waitFor()
+  await click('닫기')
+  assert.equal(
+    await page.evaluate(async () => {
+      const { ctx, track } = window.testMic
+      const state = track.readyState
+      await ctx.close()
+      return state
+    }),
+    'ended',
+  )
+  await page.locator('input[type=file]').setInputFiles(tones(wav.buffer, [440]))
+  const startTime = dialog.getByLabel('시작', { exact: true })
+  const endTime = dialog.getByLabel('끝', { exact: true })
+  await startTime.fill('00:00.3')
+  await endTime.fill('1.1')
+  await endTime.blur()
+  await dialog.getByText(/선택 00:00.8/).waitFor()
+  await click('MIDI로 변환')
+  await click('원본 듣기')
+  await click('MIDI 미리 듣기')
+  await dialog.getByRole('combobox', { name: '악기', exact: true }).selectOption('73')
+  await dialog.getByRole('button', { name: '트랙 추가', exact: true }).click()
+  assert.equal(await page.locator('.track').count(), 3)
+  const melody = midi.parseMidi((await download('표준 MIDI')).buffer).tracks.at(-1)
+  assert.deepEqual(
+    melody.filter((n) => n.type === 'noteOn').map((n) => n.noteNumber),
+    [69],
+  )
+  assert.equal(melody.find((n) => n.type === 'programChange').programNumber, 73)
+  const lengthTicks = melody.find((n) => n.type === 'noteOff').deltaTime
+  assert.ok(Math.abs(lengthTicks - (0.8 * 105 * 480) / 60) < 12)
+  await key('Control+z')
+  await click('오디오 → MIDI')
+  await dialog.locator('input[type=file]').setInputFiles(tones(wav.buffer, [261.63, 329.63, 392]))
+  await click('AI 화음')
+  await dialog.getByText(/다운로드할까요/).waitFor()
+  assert(await button('MIDI로 변환').isDisabled())
+  await click('단일 멜로디로 돌아가기')
+  assert.equal(await button('단일 멜로디').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(modelRequests, [])
+  assert.deepEqual(await cachedAI(), [])
+  await click('AI 화음')
+  await click('모델 설치')
+  await dialog.getByRole('alert').filter({ hasText: '설치하지 못했습니다' }).waitFor()
+  assert.deepEqual(await cachedAI(), [])
+  await context.setOffline(false)
+  await click('모델 설치')
+  await button('모델 설치').waitFor({ state: 'hidden' })
+  await dialog.getByText(/Basic Pitch로 동시에/).waitFor()
+  assert.equal((await cachedAI()).length, 3)
+  await click('닫기')
+  await context.setOffline(true)
+  await page.reload()
+  await click('환경 설정')
+  await dialog.getByText(/설치됨 · 2.7 MB/).waitFor()
+  await click('닫기')
+  await click('오디오 → MIDI')
+  await dialog.locator('input[type=file]').setInputFiles(tones(wav.buffer, [261.63, 329.63, 392]))
+  await click('AI 화음')
+  await click('MIDI로 변환')
+  await click('취소')
+  await click('MIDI로 변환')
+  await dialog.getByLabel('적용 방법').waitFor({ timeout: 30000 })
+  await dialog.getByLabel('적용 방법').selectOption('new')
+  await click('새 프로젝트로 열기')
+  const chord = midi.parseMidi((await download('표준 MIDI')).buffer).tracks.flat()
+  const keys = chord.filter((n) => n.type === 'noteOn').map((n) => n.noteNumber)
+  assert.deepEqual([...new Set(keys)].sort(), [60, 64, 67])
+  await click('환경 설정')
+  await click('모델 삭제')
+  await click('삭제 확인')
+  await dialog.getByText(/미설치 · 약 2.7 MB/).waitFor()
+  assert.deepEqual(await cachedAI(), [])
+  await context.setOffline(false)
+  await click('모델 설치')
+  await dialog.getByText(/설치됨 · 2.7 MB/).waitFor()
+  await click('닫기')
+  // Simulate eviction of one file. A stale installation remains removable.
+  await page.evaluate(async () => {
+    const cache = await caches.open('midipad-audio-ai')
+    await cache.delete((await cache.keys())[0])
+  })
+  const before = modelRequests.length
+  await click('환경 설정')
+  await dialog.getByText(/재설치 필요/).waitFor()
+  assert.equal(modelRequests.length, before)
+  await click('모델 삭제')
+  await click('삭제 확인')
+  await dialog.getByText(/미설치 · 약 2.7 MB/).waitFor()
+  assert.deepEqual(await cachedAI(), [])
+  await click('닫기')
+  await context.setOffline(true)
+  console.log('Optional AI opt-in, installation, offline reload and deletion passed.')
+  await key('Control+z')
+  assert.equal(await page.locator('.track').count(), 2)
+  console.log('Offline melody, AI chord, cancellation, preview and MIDI round trip passed.')
   // Keep test data off the system clipboard and exercise both copy and paste offline.
   await page.evaluate(() => {
     let buffer = ''
@@ -216,7 +363,6 @@ try {
     })
   })
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
-  const dialog = page.locator('dialog')
   await page.locator('.trackName').nth(1).click()
   await key('Control+a')
   await click('AI 작곡')
@@ -331,6 +477,16 @@ try {
   assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await mobile.getByRole('button', { name: '결과 가져오기' }).tap()
   await mobile.getByRole('button', { name: '예시 넣기' }).tap()
+  assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await mobile.getByRole('button', { name: '닫기', exact: true }).tap()
+  await mobile.getByRole('button', { name: '추가 도구' }).tap()
+  await mobile.getByRole('button', { name: '오디오 → MIDI' }).tap()
+  await mobile.locator('dialog input[type=file]').setInputFiles(tones(wav.buffer, [440]))
+  const waveform = mobile.locator('dialog canvas')
+  await waveform.tap({ position: { x: 80, y: 20 } })
+  await mobile.getByRole('button', { name: '전체 선택' }).tap()
+  await mobile.getByRole('button', { name: 'MIDI로 변환' }).tap()
+  await mobile.getByRole('button', { name: 'MIDI 미리 듣기' }).waitFor()
   assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await mobile.getByRole('button', { name: '닫기', exact: true }).tap()
   assert(

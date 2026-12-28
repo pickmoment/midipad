@@ -7,6 +7,7 @@ export const titles = {
   export: '내보내기',
   composer: '빠른 입력',
   ai: 'AI 작곡',
+  transcribe: '오디오 → MIDI',
   settings: '환경 설정',
   help: '사용법과 단축키',
   add: '트랙 추가',
@@ -29,6 +30,7 @@ export const useEditor = create(() => ({
   keyboard: false,
   panel: !matchMedia('(max-width: 820px)').matches,
   dialog: null as Dialog | null,
+  audioFile: undefined as Blob | undefined,
   edit: 'quantize' as EditAction,
   note: undefined as Note | undefined,
   message: '',
@@ -36,7 +38,7 @@ export const useEditor = create(() => ({
   liveKeys: new Set<number>(),
 }))
 export const setEditor = useEditor.setState
-export const close = () => setEditor({ dialog: null })
+export const close = () => setEditor({ dialog: null, audioFile: undefined })
 export const setZoom = (zoom: number) => setEditor({ zoom })
 export const setTool = (tool: Tool) => setEditor({ tool })
 export const setHeld = (liveKeys: Set<number>) => setEditor({ liveKeys })

@@ -37,15 +37,16 @@ export function seek(value: number) {
   if (!playing) tick(value)
   else if (!recording) play(value)
 }
-export function open(dialog: Dialog) {
+export function open(dialog: Dialog, audioFile?: File) {
   if (
     dialog === 'composer' ||
     dialog === 'ai' ||
+    dialog === 'transcribe' ||
     dialog === 'events' ||
     usePlayback.getState().recording
   )
     pause()
-  setEditor({ dialog })
+  setEditor({ dialog, audioFile })
 }
 export function showKeyboard(keyboard: boolean) {
   if (!keyboard && usePlayback.getState().recording) pause()

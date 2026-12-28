@@ -123,6 +123,24 @@ function play(
 export const audio = {
   play,
   stop,
+  playSamples(samples: Float32Array, sampleRate: number, onEnd: () => void) {
+    stop()
+    const { ctx, output } = unlock()
+    const source = ctx.createBufferSource()
+    const buffer = ctx.createBuffer(1, samples.length, sampleRate)
+    buffer.getChannelData(0).set(samples)
+    source.buffer = buffer
+    source.connect(output)
+    source.onended = () => {
+      cancel = undefined
+      onEnd()
+    }
+    source.start()
+    cancel = () => {
+      source.onended = null
+      source.stop()
+    }
+  },
   setVolume(value: number) {
     volume = clamp(value, 0, 1)
     if (live) live.output.gain.setTargetAtTime(volume, live.ctx.currentTime, 0.012)

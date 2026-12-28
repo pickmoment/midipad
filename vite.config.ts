@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 const base = '/midipad/'
 export default defineConfig({
   base,
+  // Discover worker-only dependencies before a recording can be lost to a dev reload.
+  optimizeDeps: { include: ['@spotify/basic-pitch', '@tensorflow/tfjs', 'midi-file'] },
+  worker: { format: 'es' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     rolldownOptions: {
@@ -43,7 +46,22 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
+        clientsClaim: true,
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png,json,bin,txt}'],
+        globIgnores: ['**/polyphony.worker-*.js', '**/model-*.json', '**/group1-shard1of1-*.bin'],
+        // Only the explicit installer fetches these files from the network.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) =>
+              url.origin === self.location.origin &&
+              /^\/midipad\/assets\/(polyphony\.worker-|model-.*\.json$|group1-shard1of1-)/.test(
+                url.pathname,
+              ) &&
+              !request.headers.has('X-MidiPad-Install'),
+            handler: 'CacheOnly',
+            options: { cacheName: 'midipad-audio-ai' },
+          },
+        ],
         navigateFallback: base + 'index.html',
         navigateFallbackAllowlist: [new RegExp('^' + base)],
       },

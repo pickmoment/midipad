@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { FileMusic } from 'lucide-react'
 import { audio } from '@/core/audio/player'
 import { useAutosave } from '@/features/project/session'
-import { input, load } from '@/features/project/files'
+import { audioFormats, input, load } from '@/features/project/files'
 import { useShortcuts } from '@/features/editor/useShortcuts'
 import { useEditor } from '@/stores/editor'
 import { useSettings } from '@/stores/settings'
@@ -32,6 +32,7 @@ export default function App() {
       className="app"
       onDragOver={(e) => {
         e.preventDefault()
+        if (useEditor.getState().dialog === 'transcribe') return
         setDrag(true)
       }}
       onDragLeave={(e) => {
@@ -40,6 +41,7 @@ export default function App() {
       onDrop={(e) => {
         e.preventDefault()
         setDrag(false)
+        if (useEditor.getState().dialog === 'transcribe') return
         const f = e.dataTransfer.files[0]
         if (f) load(f)
       }}
@@ -48,7 +50,7 @@ export default function App() {
         type="file"
         hidden
         ref={input}
-        accept=".mid,.midi,.midipad,.txt,audio/midi"
+        accept={'.mid,.midi,.midipad,.txt,audio/midi,' + audioFormats}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) load(f)
@@ -68,7 +70,7 @@ export default function App() {
       {drag && (
         <div className="drop">
           <FileMusic size={40} />
-          MIDI, MidiPad 또는 텍스트 파일을 놓으세요
+          MIDI, 오디오, MidiPad 또는 텍스트 파일을 놓으세요
         </div>
       )}
       <Dialogs />

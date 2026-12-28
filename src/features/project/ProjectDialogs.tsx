@@ -10,6 +10,7 @@ import {
   FileMusic,
   FileJson,
   FileText,
+  Mic,
 } from 'lucide-react'
 import { blank } from '@/core/project'
 import { demo } from '@/core/demo'
@@ -56,7 +57,11 @@ export default function ProjectDialogs() {
             </button>
             <button onClick={() => input.current?.click()}>
               <FolderOpen />
-              MIDI 또는 프로젝트 열기<kbd>Ctrl O</kbd>
+              파일 열기<kbd>Ctrl O</kbd>
+            </button>
+            <button onClick={() => open('transcribe')}>
+              <Mic />
+              오디오 → MIDI
             </button>
             <button onClick={() => save()}>
               <Save />

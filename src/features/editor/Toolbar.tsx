@@ -3,6 +3,7 @@ import {
   Magnet,
   Music2,
   AudioLines,
+  Mic,
   SlidersHorizontal,
   PanelLeft,
   Ellipsis,
@@ -75,6 +76,9 @@ export default function Toolbar() {
       </Btn>
       <Btn icon={Sparkles} cls="aiCompose" label="AI 작곡" click={() => open('ai')}>
         <span>AI 작곡</span>
+      </Btn>
+      <Btn icon={Mic} cls="transcribe" label="오디오 → MIDI" click={() => open('transcribe')}>
+        <span>오디오 → MIDI</span>
       </Btn>
       <Btn icon={Ellipsis} cls="more" label="추가 도구" click={() => open('more')} />
       <div className="zoom">

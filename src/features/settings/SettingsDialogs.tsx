@@ -1,8 +1,18 @@
-import { Hand, Music2, AudioLines, SlidersHorizontal, BookOpen, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  Hand,
+  Mic,
+  Music2,
+  AudioLines,
+  SlidersHorizontal,
+  BookOpen,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import { clamp } from '@/core/model'
 import { Level } from '@/shared/controls'
 import { shortcuts } from '@/features/editor/tools'
 import { TrackIcon } from '@/features/tracks/icon'
+import AudioModel from '@/features/transcription/AudioModel'
 import { useEditor, close, setZoom, setTool } from '@/stores/editor'
 import { useSettings, setSettings } from '@/stores/settings'
 import { useProject, activeTrack } from '@/stores/project'
@@ -26,6 +36,10 @@ export default function SettingsDialogs() {
     <>
       {dialog === 'more' && (
         <div className="menu">
+          <button onClick={() => open('transcribe')}>
+            <Mic />
+            오디오 → MIDI
+          </button>
           <button onClick={() => open('scale')}>
             <Music2 />
             스케일 · {roots[root]} {mode}
@@ -87,6 +101,7 @@ export default function SettingsDialogs() {
               <span className={'switch ' + (v ? 'lit' : '')}>{v ? '켬' : '끔'}</span>
             </button>
           ))}
+          <AudioModel />
           <button onClick={() => open('help')}>
             <BookOpen />
             도움말과 단축키

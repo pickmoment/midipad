@@ -262,6 +262,16 @@
 .more {
   display: none;
 }
+@media (max-width: 1350px) {
+  .toolbar .transcribe span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .toolbar .transcribe {
+    display: none;
+  }
+}
 .record span {
   flex: none;
 }
@@ -294,7 +304,7 @@
     gap: 1px;
   }
 }
-@media (min-width: 601px) and (max-width: 660px), (min-width: 821px) and (max-width: 860px) {
+@media (min-width: 601px) and (max-width: 680px), (min-width: 821px) and (max-width: 880px) {
   .toolbar > i {
     display: none;
   }

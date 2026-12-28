@@ -21,6 +21,7 @@ export default function CommandPalette() {
     ['내보내기', () => open('export')],
     ['빠른 입력', () => open('composer')],
     ['AI 작곡', () => open('ai')],
+    ['오디오 → MIDI · MP3, 마이크 녹음', () => open('transcribe')],
     ['트랙 추가', () => open('add')],
     ['템포 및 박자', () => open('tempo')],
     ['MIDI 이벤트', () => open('events')],

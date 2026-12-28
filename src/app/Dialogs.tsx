@@ -9,6 +9,7 @@ import { cursor } from '@/stores/playback'
 
 const Composer = lazy(() => import('@/features/composer/Composer'))
 const AiComposer = lazy(() => import('@/features/ai/AiComposer'))
+const Transcribe = lazy(() => import('@/features/transcription/Transcribe'))
 const Events = lazy(() => import('@/features/events/Events'))
 const ProjectDialogs = lazy(() => import('@/features/project/ProjectDialogs'))
 const TrackDialogs = lazy(() => import('@/features/tracks/TrackDialogs'))
@@ -17,6 +18,7 @@ const EditorDialogs = lazy(() => import('@/features/editor/EditorDialogs'))
 
 const panels = {
   ai: AiComposer,
+  transcribe: Transcribe,
   composer: ComposerDialog,
   events: EventsDialog,
   file: ProjectDialogs,
