@@ -8,6 +8,7 @@ import { useProject, activeTrack } from '@/stores/project'
 import { cursor } from '@/stores/playback'
 
 const Composer = lazy(() => import('@/features/composer/Composer'))
+const Arranger = lazy(() => import('@/features/arranger/Arranger'))
 const AiComposer = lazy(() => import('@/features/ai/AiComposer'))
 const Transcribe = lazy(() => import('@/features/transcription/Transcribe'))
 const Events = lazy(() => import('@/features/events/Events'))
@@ -20,6 +21,7 @@ const panels = {
   ai: AiComposer,
   transcribe: Transcribe,
   composer: ComposerDialog,
+  arranger: Arranger,
   events: EventsDialog,
   file: ProjectDialogs,
   export: ProjectDialogs,

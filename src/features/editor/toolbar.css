@@ -49,7 +49,8 @@
   color: var(--mint);
   border-color: #63e4bf66;
 }
-.quick svg {
+.quick svg,
+.arrange svg {
   color: var(--mint);
 }
 .toolbar .aiCompose {

@@ -3,6 +3,7 @@ import {
   Mic,
   Music2,
   AudioLines,
+  ListMusic,
   SlidersHorizontal,
   BookOpen,
   ZoomIn,
@@ -36,6 +37,10 @@ export default function SettingsDialogs() {
     <>
       {dialog === 'more' && (
         <div className="menu">
+          <button onClick={() => open('arranger')}>
+            <ListMusic />
+            작곡 도우미
+          </button>
           <button onClick={() => open('transcribe')}>
             <Mic />
             오디오 → MIDI

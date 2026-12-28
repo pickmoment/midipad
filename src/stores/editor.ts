@@ -6,6 +6,7 @@ export const titles = {
   file: '프로젝트',
   export: '내보내기',
   composer: '빠른 입력',
+  arranger: '작곡 도우미',
   ai: 'AI 작곡',
   transcribe: '오디오 → MIDI',
   settings: '환경 설정',

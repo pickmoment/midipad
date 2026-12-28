@@ -3,6 +3,7 @@ import {
   Magnet,
   Music2,
   AudioLines,
+  ListMusic,
   Mic,
   SlidersHorizontal,
   PanelLeft,
@@ -73,6 +74,9 @@ export default function Toolbar() {
       <Btn icon={AudioLines} cls="eventButton" label="MIDI 이벤트" click={() => open('events')} />
       <Btn icon={WandSparkles} label="빠른 입력 (T)" cls="quick" click={() => open('composer')}>
         <span>빠른 입력</span>
+      </Btn>
+      <Btn icon={ListMusic} cls="arrange" label="작곡 도우미" click={() => open('arranger')}>
+        <span>작곡 도우미</span>
       </Btn>
       <Btn icon={Sparkles} cls="aiCompose" label="AI 작곡" click={() => open('ai')}>
         <span>AI 작곡</span>

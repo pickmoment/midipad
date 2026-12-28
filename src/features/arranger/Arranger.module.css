@@ -1,0 +1,299 @@
+:global(dialog):has(.root) {
+  width: min(730px, 96vw);
+  scroll-padding-bottom: 70px;
+}
+
+.root,
+.group,
+.settings,
+.parts,
+.controls {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.root {
+  gap: 16px;
+  color: #bac0cd;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.settings {
+  grid-template-columns: minmax(0, 2.4fr) 1.2fr 0.9fr 0.9fr 0.85fr;
+}
+.settings label {
+  min-width: 0;
+}
+.settings select,
+.settings input,
+.group > input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 7px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.group > input {
+  margin: 0;
+  font:
+    15px Consolas,
+    monospace;
+  padding-inline: 12px;
+  user-select: text;
+}
+.heading,
+.next,
+.controls label,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading :is(strong, label) {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+}
+.heading span {
+  color: var(--muted);
+}
+.heading button,
+.next button {
+  padding: 0 10px;
+  height: 32px;
+  font-weight: 600;
+}
+.heading button {
+  margin-left: auto;
+  color: var(--mint);
+  background: #63e4bf0e;
+}
+.heading button:hover {
+  background: #63e4bf21;
+}
+.heading .lock:not([aria-pressed='true']) {
+  color: #cdd1dc;
+  background: #ffffff08;
+}
+.heading .lock + button {
+  margin-left: 0;
+}
+.error {
+  color: #ffad96;
+  overflow-wrap: anywhere;
+}
+.strip {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.roll {
+  display: flex;
+  position: relative;
+}
+.roll button {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  height: 100px;
+  padding: 0 7px 63px;
+  border-radius: 0;
+  background-image: linear-gradient(to right, #ffffff0a 1px, transparent 1px);
+  background-size: 25% 100%;
+}
+.roll button + button {
+  border-left: 1px solid #ffffff1c;
+}
+.roll b {
+  font-size: 14px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roll button:hover,
+.roll button[aria-current] {
+  background-color: #63e4bf12;
+}
+.roll button[aria-current] {
+  box-shadow: inset 0 3px var(--mint);
+}
+.roll button[aria-current] b {
+  color: var(--mint);
+}
+.roll svg {
+  position: absolute;
+  width: 100%;
+  height: 56px;
+  bottom: 7px;
+  pointer-events: none;
+}
+.next {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.next button,
+.parts button,
+.actions button:first-of-type {
+  border: 1px solid #ffffff14;
+  background: #ffffff08;
+  color: #cdd1dc;
+}
+.next button:hover,
+.parts button:hover,
+.actions button:first-of-type:enabled:hover {
+  background: #ffffff13;
+}
+.next button {
+  color: #d6caff;
+  gap: 3px;
+}
+.parts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.parts button {
+  height: 38px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.parts button[aria-pressed='true'] {
+  color: var(--text);
+  background: #63e4bf12;
+  border-color: #63e4bf55;
+}
+.parts button[aria-pressed='true']:hover {
+  background: #63e4bf23;
+}
+.controls {
+  grid-template-columns: 1fr 1fr auto;
+  gap: 24px;
+}
+.controls label {
+  min-width: 0;
+  min-height: 34px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.controls input {
+  cursor: pointer;
+  margin: 0;
+}
+.controls input[type='range'] {
+  min-width: 0;
+  flex: 1;
+  height: 30px;
+}
+.controls span {
+  min-width: 34px;
+  text-align: right;
+}
+.actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  margin-bottom: -14px;
+}
+.placement {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.placement span + span::before {
+  content: ' · ';
+}
+.actions button {
+  height: 40px;
+  min-width: 116px;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .heading .hint {
+    display: none;
+  }
+  .root {
+    gap: 12px;
+  }
+  .settings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .settings label:first-child {
+    grid-column: span 2;
+  }
+  .settings input,
+  .settings select {
+    padding-inline: 5px;
+    height: 40px;
+  }
+  .group > input {
+    height: 40px;
+    font-size: 16px;
+  }
+  .heading button,
+  .next button {
+    height: 37px;
+    padding-inline: 7px;
+  }
+  .parts {
+    gap: 4px;
+  }
+  .parts button {
+    flex-direction: column;
+    gap: 2px;
+    height: 50px;
+    font-size: 12px;
+  }
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+  }
+  .controls label {
+    gap: 5px;
+  }
+  .controls label:last-child {
+    grid-column: span 2;
+  }
+  .actions button {
+    min-width: 93px;
+  }
+}
+@media (max-width: 410px) {
+  .heading {
+    gap: 5px;
+  }
+  .heading span {
+    font-size: 11px;
+    word-break: keep-all;
+  }
+  .heading :is(strong, label) {
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .placement {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .placement span {
+    display: block;
+  }
+  .placement span + span::before {
+    content: none;
+  }
+}
+@media (max-width: 350px) {
+  .actions {
+    gap: 5px;
+  }
+  .actions button {
+    min-width: 84px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+}

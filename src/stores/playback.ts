@@ -40,6 +40,7 @@ export function seek(value: number) {
 export function open(dialog: Dialog, audioFile?: File) {
   if (
     dialog === 'composer' ||
+    dialog === 'arranger' ||
     dialog === 'ai' ||
     dialog === 'transcribe' ||
     dialog === 'events' ||
