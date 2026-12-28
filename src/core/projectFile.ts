@@ -197,7 +197,21 @@ export function checkedProject(p: Project): Project {
       }),
     }
   })
-  return { name: label(p.name, 'Untitled'), bpm: p.bpm, ppq, numerator, denominator, tracks, source }
+  const result: Project = {
+    name: label(p.name, 'Untitled'),
+    bpm: p.bpm,
+    ppq,
+    numerator,
+    denominator,
+    tracks,
+    source,
+  }
+  if (p.keyName !== undefined) {
+    check(typeof p.keyName === 'string' && /^[A-G][#b]? (Major|Minor)$/.test(p.keyName))
+    result.keyName = p.keyName
+  }
+  if (p.minBars !== undefined) result.minBars = integer(p.minBars, 1, 10000)
+  return result
 }
 
 export async function openFile(file: File): Promise<Project> {

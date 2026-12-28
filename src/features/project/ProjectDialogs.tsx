@@ -9,6 +9,7 @@ import {
   BookOpen,
   FileMusic,
   FileJson,
+  FileText,
 } from 'lucide-react'
 import { blank } from '@/core/project'
 import { demo } from '@/core/demo'
@@ -110,6 +111,10 @@ export default function ProjectDialogs() {
           <button disabled={busy} onClick={() => output('midipad')}>
             <FileJson />
             MidiPad 프로젝트<kbd>.midipad</kbd>
+          </button>
+          <button disabled={busy} onClick={() => output('txt')}>
+            <FileText />
+            멀티트랙 텍스트<kbd>.txt</kbd>
           </button>
           <button disabled={busy} onClick={() => output('wav')}>
             <AudioLines />

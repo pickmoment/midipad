@@ -203,6 +203,99 @@ try {
   const offline = await download('표준 MIDI')
   const tracks = midi.parseMidi(offline.buffer).tracks
   assert.equal(tracks.filter((track) => track.some((event) => event.type === 'noteOn')).length, 2)
+  // Keep test data off the system clipboard and exercise both copy and paste offline.
+  await page.evaluate(() => {
+    let buffer = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          buffer = text
+        },
+        readText: async () => buffer,
+      },
+    })
+  })
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+  const dialog = page.locator('dialog')
+  await page.locator('.trackName').nth(1).click()
+  await key('Control+a')
+  await click('AI 작곡')
+  await dialog.getByLabel('작곡 유형').selectOption({ label: '변주' })
+  await dialog.getByLabel('어떤 곡을 만들까요?').fill('비 오는 밤')
+  await click('몽환적인')
+  await click('피아노')
+  await click('프리셋 저장')
+  await dialog.getByLabel('프리셋 이름').fill('Rain')
+  await click('저장')
+  await click('초기화')
+  await dialog.getByLabel('프리셋', { exact: true }).selectOption({ label: 'Rain' })
+  await click('지침 미리보기')
+  const generated = await dialog.getByLabel('생성된 지침').inputValue()
+  assert.match(generated, /비 오는 밤/)
+  assert.match(generated, /<reference>[\s\S]*@track Drum Kit/)
+  await click('AI 지침 복사')
+  assert.equal(await clipboard(), generated)
+  await click('사용법')
+  const doc = page.waitForEvent('download')
+  await click('문법 설명서 다운로드')
+  assert.match(await readFile(await (await doc).path(), 'utf8'), /@track Grand Piano/)
+  await click('결과 가져오기')
+  const response = dialog.getByLabel('AI 응답')
+  await response.fill('@track Piano\nC4:1 G4:4')
+  await dialog.getByText(/초과했어요/).waitFor()
+  assert.equal(await button('가져오기').count(), 0)
+  await click('AI 수정 요청 복사')
+  assert.match(await clipboard(), /초과했어요/)
+  const score =
+    '@title Rain\n@time 4/4\n@bpm 85\n@key F Minor\n@track Grand Piano\n[C4 E4 G4]:2@80\n@track Drum Kit\n(C2:8 R:8)*4'
+  await page.evaluate((text) => navigator.clipboard.writeText('~~~midipad\n' + text + '\n~~~'), score)
+  await click('붙여넣기')
+  await click('쉼표로 자동 보정')
+  assert.match(await response.inputValue(), /R:2/)
+  assert.equal(await dialog.getByRole('alert').count(), 0)
+  await click('미리 듣기')
+  await page.waitForFunction(() => document.querySelector('dialog progress')?.value > 0)
+  await dialog.getByRole('button', { name: '정지', exact: true }).click()
+  await dialog.getByLabel('적용 방법').selectOption('add')
+  await click('가져오기')
+  assert.equal(await page.locator('.track').count(), 4)
+  await key('Control+z')
+  assert.equal(await page.locator('.track').count(), 2)
+  await page.locator('.trackName').nth(1).click()
+  await key('Control+a')
+  await click('AI 작곡')
+  await click('결과 가져오기')
+  await response.fill('@track Drum Kit\nC2:1')
+  await dialog.getByLabel('적용 방법').selectOption('replace')
+  await click('가져오기')
+  await key('Escape')
+  await count(10)
+  await key('Control+z')
+  await click('빠른 입력 (T)')
+  await click('텍스트')
+  await phrase.evaluate((el, text) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/plain', text)
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }),
+    )
+  }, score)
+  await response.waitFor()
+  await click('가져오기')
+  assert.equal(await page.locator('.project').innerText(), 'Rain')
+  await count(7)
+  const exported = await download('멀티트랙 텍스트')
+  assert.match(exported.buffer.toString(), /@bpm 85/)
+  assert.match(exported.buffer.toString(), /@key F Minor/)
+  await page.locator('input[type=file]').setInputFiles(exported)
+  await response.waitFor()
+  assert.equal(await dialog.getByRole('alert').count(), 0)
+  await click('닫기')
+  await key('Control+z')
+  assert.equal(await page.locator('.project').innerText(), 'Untitled')
+  console.log(
+    'Offline AI instructions, presets, reference, repair, preview, add, replace, import, undo and text round trip passed.',
+  )
   await click('재생 (Space)')
   await click('정지')
   console.log(
@@ -233,6 +326,13 @@ try {
   await mobile.getByRole('button', { name: '삽입', exact: true }).tap()
   assert((await mobile.locator('dialog').count()) === 0)
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 375)
+  await mobile.getByRole('button', { name: 'AI 작곡' }).tap()
+  await mobile.getByRole('button', { name: '지침 미리보기' }).waitFor()
+  assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await mobile.getByRole('button', { name: '결과 가져오기' }).tap()
+  await mobile.getByRole('button', { name: '예시 넣기' }).tap()
+  assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await mobile.getByRole('button', { name: '닫기', exact: true }).tap()
   assert(
     await mobile.evaluate(() =>
       ['.toolbar', 'header', 'footer'].every((q) => {

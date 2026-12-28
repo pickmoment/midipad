@@ -7,6 +7,7 @@ import { scaleChords } from '@/core/music/scales'
 import { chordPitches } from '@/core/music/chords'
 import { barTicks, pitchName, uid, type Note, type Project, type Track } from '@/core/model'
 import { drumNames } from '@/core/project'
+import { importText } from '@/features/ai/draft'
 import styles from './Composer.module.css'
 
 interface Props {
@@ -214,6 +215,13 @@ export default function Composer({
             spellCheck={false}
             value={text}
             maxLength={6000}
+            onPaste={(e) => {
+              const value = e.clipboardData.getData('text')
+              if (/^\s*@(track|bpm|title|time|key|note)\s/im.test(value)) {
+                e.preventDefault()
+                importText(value)
+              }
+            }}
             autoFocus
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => setText(e.target.value)}

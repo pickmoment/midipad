@@ -63,7 +63,7 @@ export function endTick(p: Project) {
   const bar = barTicks(p)
   const last = p.tracks.reduce(
     (max, t) => t.notes.reduce((last, n) => Math.max(last, n.start + n.duration), max),
-    bar,
+    bar * (p.minBars ?? 1),
   )
   return Math.ceil(last / bar) * bar
 }

@@ -20,6 +20,7 @@ export default function CommandPalette() {
     ['MIDI 저장', () => save()],
     ['내보내기', () => open('export')],
     ['빠른 입력', () => open('composer')],
+    ['AI 작곡', () => open('ai')],
     ['트랙 추가', () => open('add')],
     ['템포 및 박자', () => open('tempo')],
     ['MIDI 이벤트', () => open('events')],

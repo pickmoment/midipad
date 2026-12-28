@@ -52,6 +52,13 @@
 .quick svg {
   color: var(--mint);
 }
+.toolbar .aiCompose {
+  color: #ccbaff;
+  background: #b29aff17;
+}
+.toolbar .aiCompose:hover {
+  background: #b29aff30;
+}
 .zoom {
   margin-left: auto;
   gap: 0;

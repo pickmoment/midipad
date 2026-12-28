@@ -28,6 +28,10 @@ export interface Project {
   bpm: number
   numerator: number
   denominator: number
+  /** Optional score metadata from multitrack text. */
+  keyName?: string
+  /** Explicit ending when the score contains trailing silent measures. */
+  minBars?: number
   tracks: Track[]
   source?: MidiData
 }

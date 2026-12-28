@@ -6,6 +6,7 @@ export const titles = {
   file: '프로젝트',
   export: '내보내기',
   composer: '빠른 입력',
+  ai: 'AI 작곡',
   settings: '환경 설정',
   help: '사용법과 단축키',
   add: '트랙 추가',

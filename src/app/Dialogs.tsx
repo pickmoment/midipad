@@ -8,6 +8,7 @@ import { useProject, activeTrack } from '@/stores/project'
 import { cursor } from '@/stores/playback'
 
 const Composer = lazy(() => import('@/features/composer/Composer'))
+const AiComposer = lazy(() => import('@/features/ai/AiComposer'))
 const Events = lazy(() => import('@/features/events/Events'))
 const ProjectDialogs = lazy(() => import('@/features/project/ProjectDialogs'))
 const TrackDialogs = lazy(() => import('@/features/tracks/TrackDialogs'))
@@ -15,6 +16,7 @@ const SettingsDialogs = lazy(() => import('@/features/settings/SettingsDialogs')
 const EditorDialogs = lazy(() => import('@/features/editor/EditorDialogs'))
 
 const panels = {
+  ai: AiComposer,
   composer: ComposerDialog,
   events: EventsDialog,
   file: ProjectDialogs,

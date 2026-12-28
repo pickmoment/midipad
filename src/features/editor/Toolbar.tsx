@@ -7,6 +7,7 @@ import {
   PanelLeft,
   Ellipsis,
   WandSparkles,
+  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -71,6 +72,9 @@ export default function Toolbar() {
       <Btn icon={AudioLines} cls="eventButton" label="MIDI 이벤트" click={() => open('events')} />
       <Btn icon={WandSparkles} label="빠른 입력 (T)" cls="quick" click={() => open('composer')}>
         <span>빠른 입력</span>
+      </Btn>
+      <Btn icon={Sparkles} cls="aiCompose" label="AI 작곡" click={() => open('ai')}>
+        <span>AI 작곡</span>
       </Btn>
       <Btn icon={Ellipsis} cls="more" label="추가 도구" click={() => open('more')} />
       <div className="zoom">

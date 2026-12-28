@@ -48,7 +48,7 @@ export default function App() {
         type="file"
         hidden
         ref={input}
-        accept=".mid,.midi,.midipad,audio/midi"
+        accept=".mid,.midi,.midipad,.txt,audio/midi"
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) load(f)
@@ -68,7 +68,7 @@ export default function App() {
       {drag && (
         <div className="drop">
           <FileMusic size={40} />
-          MIDI 또는 MidiPad 파일을 놓으세요
+          MIDI, MidiPad 또는 텍스트 파일을 놓으세요
         </div>
       )}
       <Dialogs />

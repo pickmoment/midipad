@@ -12,6 +12,12 @@ export async function load(file: File) {
   const token = ++request
   const original = useProject.getState().project
   try {
+    if (/\.txt$/i.test(file.name)) {
+      if (file.size > 8_000_000) throw Error('텍스트 파일은 8 MB까지 열 수 있습니다.')
+      const [{ importText }, text] = await Promise.all([import('@/features/ai/draft'), file.text()])
+      if (token === request) importText(text)
+      return
+    }
     const song = await openFile(file)
     if (request !== token) return
     if (original !== useProject.getState().project)
@@ -29,13 +35,16 @@ export async function save(as = false) {
     reportError(e)
   }
 }
-export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection') {
+export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection' | 'txt') {
   try {
     setEditor({ busy: true })
     const state = useProject.getState()
     const p = state.project
     let blob: Blob
-    if (kind === 'wav') {
+    if (kind === 'txt') {
+      const { songText } = await import('@/core/ai/transfer')
+      blob = new Blob([songText(p)], { type: 'text/plain;charset=utf-8' })
+    } else if (kind === 'wav') {
       const { renderWav } = await import('@/core/audio/wav')
       blob = await renderWav(p, endTick(p))
     } else if (kind === 'midipad') blob = new Blob([JSON.stringify(p)], { type: 'application/json' })

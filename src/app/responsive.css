@@ -14,6 +14,14 @@
   .identity i {
     display: none;
   }
+  .toolbar .aiCompose svg {
+    display: none;
+  }
+  .toolbar .aiCompose::after {
+    content: 'AI';
+    font-size: 12px;
+    font-weight: 750;
+  }
   .files .export,
   .toolbar .btn {
     padding: 0 7px;
@@ -279,9 +287,6 @@
   }
 }
 @media (max-width: 390px) {
-  .toolbar .editButton {
-    display: none;
-  }
   .toolbar .btn {
     min-width: 29px;
   }
@@ -289,9 +294,31 @@
     gap: 1px;
   }
 }
+@media (min-width: 601px) and (max-width: 660px), (min-width: 821px) and (max-width: 860px) {
+  .toolbar > i {
+    display: none;
+  }
+  .toolbar .zoom {
+    display: none;
+  }
+  .toolbar .more {
+    display: inline-flex;
+  }
+}
 @media (max-width: 1080px) {
   .eventButton {
     display: none;
+  }
+}
+@media (max-width: 430px) {
+  .toolbar .editButton {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .toolbar .btn {
+    min-width: 26px;
+    padding-inline: 4px;
   }
 }
 @media (max-height: 590px) {

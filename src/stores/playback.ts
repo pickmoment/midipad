@@ -38,7 +38,13 @@ export function seek(value: number) {
   else if (!recording) play(value)
 }
 export function open(dialog: Dialog) {
-  if (dialog === 'composer' || dialog === 'events' || usePlayback.getState().recording) pause()
+  if (
+    dialog === 'composer' ||
+    dialog === 'ai' ||
+    dialog === 'events' ||
+    usePlayback.getState().recording
+  )
+    pause()
   setEditor({ dialog })
 }
 export function showKeyboard(keyboard: boolean) {
