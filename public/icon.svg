@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#63e4bf"/><g fill="none" stroke-width="7" stroke-linecap="round" stroke="#10231f"><path d="M14 40V25M26 48V16M38 39V25M50 44V20"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="mint" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop stop-color="#a0ffdb"/>
+      <stop offset=".47" stop-color="#60e9c2"/>
+      <stop offset="1" stop-color="#29c7bd"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="80%" y2="100%">
+      <stop stop-color="#293540"/>
+      <stop offset="1" stop-color="#0b141e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#mint)"/>
+  <path fill="url(#ink)" d="
+    M10 45V20C10 13 17 10 22 16L30 26Q32 28.5 34 26L42 16C47 10 54 13 54 20V45Q54 52 47 52
+    H41.5V44H42q2 0 2-2V31q0-2-2-2H38q-2 0-2 2V42q0 2 2 2H38.5V52
+    H25.5V44H26q2 0 2-2V31q0-2-2-2H22q-2 0-2 2V42q0 2 2 2H22.5V52
+    H17Q10 52 10 45Z"/>
+</svg>
