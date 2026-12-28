@@ -1,0 +1,249 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import midi from 'midi-file'
+import { preview } from 'vite'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 4181 } })
+const url = server.resolvedUrls.local[0]
+
+// Inspect a black key away from the ruler and the octave labels.
+async function checkPianoKeys(page) {
+  const canvas = page.locator('canvas')
+  // Switching projects mounts a new canvas. Wait for its first ResizeObserver paint.
+  await page.waitForFunction(() => {
+    const el = document.querySelector('canvas')
+    return el && el.height > 240 && el.width === Math.floor(el.getBoundingClientRect().width)
+  })
+  const key = await canvas.evaluate((el) => {
+    const { data } = el.getContext('2d').getImageData(0, 0, 60, 240)
+    const red = (x, y) => data[(60 * y + x) * 4]
+    let y = 50
+    while (y < 200 && red(10, y) < 100) y++
+    while (y < 200 && red(10, y) > 100) y++
+    const start = y
+    while (y < 225 && red(10, y) < 100) y++
+    const middle = Math.floor((start + y) / 2)
+    let x = 10
+    while (x < 55 && red(x, middle) < 100) x++
+    x += 4
+    const lines = []
+    for (let i = start - 3; i < y + 3; i++) {
+      if (red(x, i) < 200) lines.push(i)
+    }
+    return { x, middle, lines }
+  })
+  assert.deepEqual(key.lines, [key.middle], 'Only one divider should meet the black key')
+}
+
+let browser
+try {
+  browser = await chromium.launch(
+    process.env.MIDIPAD_BROWSER === 'chromium' ? {} : { channel: 'chrome' },
+  )
+  const errors = []
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(5000)
+  page.on('pageerror', (e) => errors.push(e))
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const key = (s) => page.keyboard.press(s)
+  const click = (name) => button(name).click()
+  const fileMenu = () => page.locator('.project').click()
+  const count = async (n) => assert.equal(await page.locator('.count').innerText(), n + ' notes')
+  const download = async (label) => {
+    await click('내보내기')
+    const pending = page.waitForEvent('download')
+    await page.locator('.menu button').filter({ hasText: label }).first().click()
+    const file = await pending
+    return {
+      name: file.suggestedFilename(),
+      buffer: await readFile(await file.path()),
+      mimeType: 'application/octet-stream',
+    }
+  }
+  await page.goto(url)
+  await page.waitForSelector('canvas')
+  console.log('Production build loaded at', url)
+  const identity = await page.evaluate(async () => {
+    const manifest = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json()
+    const worker = await navigator.serviceWorker.ready
+    return [manifest.id, manifest.start_url, manifest.scope, new URL(worker.scope).pathname]
+  })
+  assert.deepEqual(identity, Array(4).fill('/midipad/'))
+  await click('재생 (Space)')
+  await page.waitForFunction(() => !document.querySelector('.time').textContent.includes('01:01:000'))
+  await click('정지')
+  await fileMenu()
+  await page.locator('dialog').getByText('새 프로젝트', { exact: true }).click()
+  await count(0)
+  const canvas = page.locator('canvas')
+  await checkPianoKeys(page)
+  await canvas.click({ position: { x: 91, y: 144 } })
+  await key('Escape')
+  await count(1)
+  await key('Control+z')
+  await count(0)
+  await key('Control+Shift+z')
+  await count(1)
+  await key('Control+a')
+  await key('ArrowUp')
+  await key('Control+d')
+  await key('Escape')
+  await count(2)
+  await click('빠른 입력 (T)')
+  const phrase = page.locator('textarea')
+  await phrase.fill('[도 미 솔]:4@128')
+  assert(await button('삽입').isDisabled())
+  await click('동시음')
+  assert.equal(await page.locator('dialog svg[viewBox="0 0 420 72"] rect').count(), 6)
+  await click('반복')
+  assert.equal(await page.locator('dialog svg[viewBox="0 0 420 72"] rect').count(), 8)
+  await phrase.fill('([C3:4 E3:8@72]@90 R:8 G3:8@105)*2')
+  await click('미리 듣기')
+  await page.locator('dialog').getByRole('button', { name: '정지' }).click()
+  await click('삽입')
+  const selection = await download('현재 트랙의 선택 노트만')
+  const selectedNotes = midi
+    .parseMidi(selection.buffer)
+    .tracks.flat()
+    .filter((event) => event.type === 'noteOn')
+  assert.equal(selectedNotes.length, 6)
+  await key('Escape')
+  await count(8)
+  await click('가상 건반 (K)')
+  await click('스텝')
+  await key('a')
+  await click('건반 닫기')
+  await count(9)
+  await click('녹음 (R)')
+  await page.keyboard.down('s')
+  await page.waitForTimeout(180)
+  await page.keyboard.up('s')
+  await click('정지')
+  await click('건반 닫기')
+  await count(10)
+  await key('Control+z')
+  await count(9)
+  await click('MIDI 이벤트')
+  await click('이벤트 추가')
+  await page.getByRole('button', { name: /tick 삭제/ }).waitFor()
+  await click('닫기')
+  const file = await download('표준 MIDI')
+  let tick = 0
+  const events = []
+  for (const event of midi.parseMidi(file.buffer).tracks.at(-1)) {
+    tick += event.deltaTime
+    if (event.noteNumber < 60 && ['noteOn', 'noteOff'].includes(event.type)) {
+      events.push([tick, event.noteNumber, event.type === 'noteOn' ? event.velocity : 0])
+    }
+  }
+  assert.deepEqual(
+    events,
+    [0, 960].flatMap((start) => [
+      [start, 48, 90],
+      [start, 52, 72],
+      [start + 240, 52, 0],
+      [start + 480, 48, 0],
+      [start + 720, 55, 105],
+      [start + 960, 55, 0],
+    ]),
+  )
+  assert.equal(
+    midi
+      .parseMidi(file.buffer)
+      .tracks.flat()
+      .filter((n) => n.type === 'controller' && n.controllerType === 64).length,
+    1,
+  )
+  assert.equal(
+    midi
+      .parseMidi(file.buffer)
+      .tracks.flat()
+      .filter((n) => n.type === 'noteOn').length,
+    9,
+  )
+  const project = await download('MidiPad 프로젝트')
+  assert.equal(JSON.parse(project.buffer).tracks[0].notes.length, 9)
+  const wav = await download('오디오 파일')
+  assert.equal(wav.buffer.subarray(0, 4).toString(), 'RIFF')
+  assert(wav.buffer.length > 44100)
+  await page.locator('input[type=file]').setInputFiles({ ...file, name: 'roundtrip.mid' })
+  await page.locator('.project').filter({ hasText: 'roundtrip' }).waitFor()
+  await count(9)
+  assert.equal(await page.locator('.toast').count(), 0)
+  await page.locator('input[type=file]').setInputFiles(project)
+  await page.locator('.project').filter({ hasText: 'Untitled' }).waitFor()
+  assert.equal(await page.locator('.toast').count(), 0)
+  await click('트랙 추가')
+  await click('Drum Kit')
+  await click('빠른 입력 (T)')
+  await click('House')
+  await click('삽입')
+  await page.waitForFunction(() => document.querySelector('.saved').textContent.includes('기기에'))
+  assert.equal(await page.locator('.track').count(), 2)
+  await click('Velocity')
+  await context.setOffline(true)
+  await page.reload()
+  await page.waitForSelector('canvas')
+  assert.equal(await page.locator('.track').count(), 2)
+  assert.equal(await page.locator('.project').innerText(), 'Untitled')
+  assert.equal(await button('Velocity').getAttribute('aria-pressed'), 'false')
+  // Load a new dialog chunk and start a fresh conversion worker while offline.
+  await click('환경 설정')
+  await page.getByRole('button', { name: /다른 트랙 노트 표시/ }).waitFor()
+  await click('닫기')
+  await key('Control+k')
+  await page.getByRole('textbox', { name: '명령 검색' }).fill('bpm 105')
+  await key('Enter')
+  await page.locator('.tempo').filter({ hasText: '105' }).waitFor()
+  const offline = await download('표준 MIDI')
+  const tracks = midi.parseMidi(offline.buffer).tracks
+  assert.equal(tracks.filter((track) => track.some((event) => event.type === 'noteOn')).length, 2)
+  await click('재생 (Space)')
+  await click('정지')
+  console.log(
+    'Transport, edits, history, step, text, drums, MIDI, WAV, project, offline restore, settings and worker passed.',
+  )
+  const mobile = await browser.newPage({
+    viewport: { width: 375, height: 750 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  mobile.on('pageerror', (e) => errors.push(e))
+  mobile.setDefaultTimeout(5000)
+  await mobile.goto(url)
+  await mobile.locator('.project').tap()
+  await mobile.getByText('새 프로젝트', { exact: true }).tap()
+  await mobile.locator('canvas').tap({ position: { x: 100, y: 110 } })
+  await checkPianoKeys(mobile)
+  await mobile.getByRole('button', { name: '실행 취소 (Ctrl Z)' }).tap()
+  await mobile.getByRole('button', { name: '다시 실행 (Ctrl Shift Z)' }).tap()
+  await mobile.getByRole('button', { name: '트랙 목록' }).tap()
+  assert.equal(await mobile.locator('.track').count(), 1)
+  await mobile.locator('.trackName').tap()
+  await mobile.getByRole('button', { name: '빠른 입력 (T)' }).tap()
+  await mobile.locator('textarea').waitFor()
+  await mobile.getByRole('button', { name: '반복', exact: true }).tap()
+  await mobile.locator('dialog summary').tap()
+  assert(await mobile.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await mobile.getByRole('button', { name: '삽입', exact: true }).tap()
+  assert((await mobile.locator('dialog').count()) === 0)
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 375)
+  assert(
+    await mobile.evaluate(() =>
+      ['.toolbar', 'header', 'footer'].every((q) => {
+        const el = document.querySelector(q)
+        return el.scrollWidth <= el.clientWidth
+      }),
+    ),
+  )
+  console.log('Touch layout and input passed.')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

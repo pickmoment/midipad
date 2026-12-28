@@ -1,0 +1,142 @@
+aside {
+  display: flex;
+  flex-direction: column;
+  width: var(--side);
+  flex: none;
+  background: #191b21;
+  border-right: 1px solid var(--line);
+}
+.tracksTitle,
+.toolbar {
+  height: var(--bar);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.tracksTitle {
+  padding: 0 13px 0 19px;
+  font-size: 14px;
+  font-weight: 630;
+  gap: 9px;
+}
+.tracksTitle > svg {
+  color: #bcbfce;
+}
+.tracksTitle small {
+  padding: 2px 6px;
+  background: #2e313a;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.tracksTitle .btn,
+.inspectTitle .btn {
+  margin-left: auto;
+}
+.trackList {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 10px 0;
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  margin-bottom: 5px;
+  padding: 0 10px 0 11px;
+  height: 68px;
+}
+.track:hover {
+  background: #ffffff05;
+}
+.track.selected {
+  background: color-mix(in srgb, var(--track) 9%, #191b21);
+  border-color: color-mix(in srgb, var(--track) 36%, #191b21);
+}
+.trackName {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  height: 100%;
+}
+.trackName:hover {
+  background: none;
+}
+.trackName > span + span {
+  min-width: 0;
+}
+.trackName b {
+  font-weight: 610;
+  letter-spacing: -0.15px;
+  font-size: 13px;
+}
+.trackName small {
+  margin-top: 5px;
+  font-size: 11px;
+}
+.instrument {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--track) 14%, transparent);
+  color: var(--track);
+  flex: none;
+}
+.mute,
+.solo {
+  height: 22px;
+  width: 22px;
+  font-size: 10px;
+  font-weight: 680;
+  color: #abb1c0;
+  border: 1px solid #ffffff11;
+  background: #ffffff08;
+  border-radius: 5px;
+}
+.mute.light {
+  background: #f9828b;
+  color: #2f151b;
+}
+.solo.light {
+  background: #f4cc74;
+  color: #2e2814;
+}
+.newtrack {
+  width: 100%;
+  border: 1px dashed #393c47;
+  margin: 8px 0 16px;
+  height: 38px;
+  color: #a2a7b6;
+  font-size: 12px;
+}
+.inspector {
+  padding: 11px 17px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.inspectTitle {
+  gap: 9px;
+}
+.inspectTitle > svg {
+  color: var(--track);
+  flex: none;
+}
+.inspectTitle b {
+  font-weight: 590;
+}
+.instSelect {
+  justify-content: space-between;
+  padding: 0 10px;
+  height: 32px;
+  width: 100%;
+  margin: 6px 0 9px;
+  background: #262931;
+  border: 1px solid #383b45;
+  font-size: 12px;
+  color: #c8ccd7;
+}

@@ -1,0 +1,63 @@
+import { createRef } from 'react'
+import { download, saveMidi } from '@/services/fileSystem'
+import { openFile, writeMidi } from '@/services/midi'
+import { useProject, activeTrack } from '@/stores/project'
+import { setEditor, reportError, close } from '@/stores/editor'
+import { copyNote, endTick } from '@/core/project'
+import { switchProject } from './session'
+
+export const input = createRef<HTMLInputElement>()
+let request = 0
+export async function load(file: File) {
+  const token = ++request
+  const original = useProject.getState().project
+  try {
+    const song = await openFile(file)
+    if (request !== token) return
+    if (original !== useProject.getState().project)
+      throw Error('읽는 동안 작업이 변경되었습니다. 파일을 다시 열어 주세요.')
+    switchProject(song)
+  } catch (e) {
+    if (token === request) reportError(e)
+  }
+}
+export async function save(as = false) {
+  try {
+    await saveMidi(useProject.getState().project, as)
+    close()
+  } catch (e) {
+    reportError(e)
+  }
+}
+export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection') {
+  try {
+    setEditor({ busy: true })
+    const state = useProject.getState()
+    const p = state.project
+    let blob: Blob
+    if (kind === 'wav') {
+      const { renderWav } = await import('@/core/audio/wav')
+      blob = await renderWav(p, endTick(p))
+    } else if (kind === 'midipad') blob = new Blob([JSON.stringify(p)], { type: 'application/json' })
+    else {
+      let song = p
+      if (kind === 'selection') {
+        const t = activeTrack(state)
+        const selected = t.notes.filter((n) => state.selection.has(n.id))
+        const first = selected.reduce((s, n) => Math.min(s, n.start), Infinity)
+        song = {
+          ...p,
+          source: undefined,
+          tracks: [{ ...t, sourceIndex: undefined, notes: selected.map((n) => copyNote(n, -first)) }],
+        }
+      }
+      blob = new Blob([await writeMidi(song)], { type: 'audio/midi' })
+    }
+    download(blob, p.name + (kind === 'selection' ? '-selection.mid' : '.' + kind))
+    close()
+  } catch (e) {
+    reportError(e)
+  } finally {
+    setEditor({ busy: false })
+  }
+}

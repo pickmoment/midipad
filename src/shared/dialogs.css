@@ -1,0 +1,147 @@
+dialog {
+  border: 1px solid #ffffff18;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 16px;
+  box-shadow: 0 22px 80px #0007;
+  padding: 0;
+  width: min(500px, 95vw);
+  max-height: 90dvh;
+}
+dialog::backdrop,
+.scrim {
+  background: #090b10aa;
+  backdrop-filter: blur(3px);
+}
+.sheet {
+  padding: 20px 24px 24px;
+}
+.sheetTitle {
+  margin-bottom: 17px;
+  justify-content: space-between;
+}
+.sheetTitle h2 {
+  font-size: 17px;
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+.menu,
+.form {
+  display: grid;
+  gap: 6px;
+}
+.form {
+  gap: 15px;
+}
+.sheet p {
+  margin: 8px 0;
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 12px;
+}
+.menu > button,
+.options > button,
+.shortcut {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 12px;
+  border-radius: 8px;
+}
+.menu > button {
+  background: #ffffff05;
+}
+.menu > button:hover,
+.options > button:hover {
+  background: #ffffff0c;
+}
+.menu > button svg {
+  width: 17px;
+  height: 17px;
+  color: #b8bfce;
+}
+.menu button svg:last-child:not(:first-child),
+.switch,
+kbd {
+  margin-left: auto;
+}
+kbd,
+.switch {
+  font:
+    500 11px InterVariable,
+    sans-serif;
+  background: #ffffff0b;
+  padding: 3px 7px;
+  border: 1px solid #ffffff11;
+  border-radius: 5px;
+  color: #babfca;
+}
+.switch.lit {
+  color: var(--mint);
+}
+.shortcut {
+  padding: 5px 0;
+}
+.line {
+  gap: 9px;
+  margin: 10px 0;
+}
+.line:last-child {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+.primary {
+  height: 37px;
+  padding: 0 15px;
+}
+.line input,
+.form input:not([type='checkbox']),
+.form select {
+  min-width: 0;
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  height: 38px;
+  padding: 0 10px;
+}
+.form label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.form input:not([type='checkbox']),
+.form select {
+  max-width: 60%;
+}
+.form label:has([type='checkbox']) {
+  justify-content: flex-start;
+}
+input {
+  accent-color: var(--mint);
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  max-height: 44dvh;
+  overflow: auto;
+}
+.options > button {
+  background: #ffffff05;
+  padding: 10px;
+  font-size: 12px;
+}
+.options .chosen {
+  color: var(--mint);
+  background: #63e4bf15;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 100%;
+  color: #14161b;
+}

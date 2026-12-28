@@ -1,0 +1,220 @@
+@font-face {
+  font-family: InterVariable;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  font:
+    13px InterVariable,
+    'Malgun Gothic',
+    sans-serif;
+  color-scheme: dark;
+  --bg: #14161b;
+  --panel: #1c1e25;
+  --mint: #63e4bf;
+  --muted: #999fac;
+  --line: #343740;
+  --side: 246px;
+  --text: #edf0f6;
+  --bar: 56px;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #494d5a transparent;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 6px;
+  transition:
+    background 0.14s,
+    color 0.14s;
+}
+button:hover {
+  background: #ffffff0d;
+  color: white;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+button svg {
+  flex-shrink: 0;
+  stroke-width: 1.9;
+}
+button:active:not(:disabled) {
+  filter: brightness(1.15);
+}
+small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.app {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 300px;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header,
+footer,
+.transport,
+.identity,
+.files,
+.toolbar,
+.tools,
+.zoom,
+.snap,
+.tempo,
+.tracksTitle,
+.time,
+.count,
+.saved,
+.views,
+.level,
+.inspectTitle,
+.line,
+.sheetTitle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+header,
+footer,
+.toolbar,
+.tracksTitle {
+  background: var(--panel);
+}
+header {
+  flex: none;
+  height: 68px;
+  padding: 0 18px 0 21px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 14px;
+}
+i {
+  display: block;
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 7px;
+}
+.btn,
+.scaleBtn {
+  height: 33px;
+  min-width: 33px;
+  color: #c1c5d1;
+  padding: 0 7px;
+  font-weight: 550;
+  border-radius: 7px;
+}
+.btn:has(span) {
+  padding: 0 10px;
+  gap: 8px;
+}
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.level {
+  gap: 9px;
+  --track: var(--mint);
+}
+.inspector .level {
+  --track: inherit;
+}
+.level .btn {
+  padding: 0;
+  min-width: 20px;
+  height: 26px;
+}
+.level input {
+  appearance: none;
+  background: none;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+  flex: 1;
+  height: 18px;
+}
+.level small {
+  font-variant-numeric: tabular-nums;
+  width: 32px;
+  text-align: right;
+}
+.level input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--track) var(--value), #393d48 var(--value));
+}
+.level input::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  background: #e2e7ef;
+  border-radius: 50%;
+  margin-top: -3.5px;
+}
+.drop,
+.toast {
+  position: fixed;
+  z-index: 20;
+  background: #262b34;
+  box-shadow: 0 6px 32px #0005;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+.drop {
+  inset: 15px;
+  background: #14161bf0;
+  border: 2px dashed var(--mint);
+  color: var(--mint);
+  border-radius: 20px;
+  font-size: 20px;
+  gap: 10px;
+}
+.toast {
+  left: 50%;
+  bottom: 65px;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border: 1px solid #ffffff20;
+  border-radius: 9px;
+  max-width: 95vw;
+  width: max-content;
+}

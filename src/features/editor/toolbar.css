@@ -1,0 +1,64 @@
+.editor {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar {
+  padding: 0 15px;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.tools {
+  gap: 3px;
+}
+.tools .on {
+  background: #63e4bf23;
+}
+.snap,
+.scaleBtn {
+  height: 33px;
+  background: #262931;
+  border: 1px solid #363945;
+  border-radius: 7px;
+  color: #d7dae4;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 540;
+}
+.snap .btn {
+  height: 31px;
+  min-width: 30px;
+  border-radius: 6px 0 0 6px;
+}
+.snap button + button {
+  padding: 0 8px 0 3px;
+  height: 100%;
+}
+.snap button + button svg,
+.scaleBtn svg:last-child {
+  color: #989ead;
+}
+.scaleBtn {
+  padding: 0 9px;
+  gap: 7px;
+  flex: none;
+}
+.scaleBtn.lit {
+  color: var(--mint);
+  border-color: #63e4bf66;
+}
+.quick svg {
+  color: var(--mint);
+}
+.zoom {
+  margin-left: auto;
+  gap: 0;
+}
+.zoom button:nth-child(2) {
+  width: 48px;
+  color: #b4b8c7;
+  font-size: 12px;
+  height: 30px;
+}
