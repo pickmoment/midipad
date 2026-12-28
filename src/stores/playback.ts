@@ -1,6 +1,7 @@
 import { create, createStore } from 'zustand'
 import { audio } from '@/core/audio/player'
 import { endTick } from '@/core/project'
+import { activeSection, clearSection, useSections } from '@/features/sections/state'
 import { useProject } from './project'
 import { useSettings } from './settings'
 import { setEditor, reportError, type Dialog } from './editor'
@@ -16,17 +17,22 @@ export function pause() {
 }
 export function stop() {
   pause()
-  tick(0)
+  const section = activeSection()
+  if (section) useSections.setState({ focus: { start: section.start, end: section.end, fit: false } })
+  tick(section?.start ?? 0)
 }
 export function play(from = cursor(), rec = false) {
   const { project } = useProject.getState()
   const { loop, metro } = useSettings.getState()
-  const finish = endTick(project)
+  const section = activeSection()
+  const finish = section?.end ?? (rec ? Infinity : endTick(project))
+  if (section && (from < section.start || from >= finish - 1)) from = section.start
   if (rec) setEditor({ keyboard: true })
-  else if (from >= finish - 1) from = 0
+  else if (!section && from >= finish - 1) from = 0
   usePlayback.setState({ playing: true, recording: rec })
   try {
-    audio.play(project, from, rec ? Infinity : finish, !rec && loop, metro, tick, stop)
+    const repeat = !rec && (section ? useSections.getState().loop : loop)
+    audio.play(project, from, finish, repeat, metro, tick, rec ? pause : stop, section?.start)
   } catch (e) {
     pause()
     reportError(e)
@@ -34,8 +40,11 @@ export function play(from = cursor(), rec = false) {
 }
 export function seek(value: number) {
   const { playing, recording } = usePlayback.getState()
+  if (recording) return
+  const section = activeSection()
+  if (section && (value < section.start || value >= section.end)) clearSection()
   if (!playing) tick(value)
-  else if (!recording) play(value)
+  else play(value)
 }
 export function open(dialog: Dialog, audioFile?: File) {
   if (
@@ -44,6 +53,7 @@ export function open(dialog: Dialog, audioFile?: File) {
     dialog === 'ai' ||
     dialog === 'transcribe' ||
     dialog === 'events' ||
+    dialog === 'sectionMix' ||
     usePlayback.getState().recording
   )
     pause()

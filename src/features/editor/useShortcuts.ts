@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { transform } from '@/core/project'
+import { activeSection, sectionNotes, useSections } from '@/features/sections/state'
+import { chooseSection } from '@/features/sections/actions'
 import { useEditor, setTool } from '@/stores/editor'
 import { useProject, select, activeTrack } from '@/stores/project'
 import { useSettings, stepTicks } from '@/stores/settings'
@@ -13,7 +15,7 @@ export function useShortcuts() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const { dialog, keyboard } = useEditor.getState()
-      if (e.defaultPrevented || dialog || e.isComposing) return
+      if (e.defaultPrevented || dialog || e.isComposing || document.querySelector('dialog[open]')) return
       const state = useProject.getState(),
         p = state.project,
         t = activeTrack(state),
@@ -40,9 +42,17 @@ export function useShortcuts() {
           case 'KeyK':
             open('commands')
             break
-          case 'KeyA':
-            select(new Set((e.shiftKey ? p.tracks : [t]).flatMap((t) => t.notes.map((n) => n.id))))
+          case 'KeyA': {
+            const section = activeSection()
+            select(
+              new Set(
+                (e.shiftKey ? p.tracks : [t]).flatMap((t) =>
+                  sectionNotes(t.notes, section).map((n) => n.id),
+                ),
+              ),
+            )
             break
+          }
           case 'KeyX':
           case 'KeyC':
             copySelection(k === 'KeyX')
@@ -56,6 +66,19 @@ export function useShortcuts() {
           default:
             return
         }
+      } else if (
+        (k === 'PageUp' || k === 'PageDown') &&
+        p.sections?.length &&
+        useSections.getState().expanded
+      ) {
+        const section = activeSection()
+        const next = k === 'PageDown'
+        const index = section
+          ? p.sections.indexOf(section) + (next ? 1 : -1)
+          : next
+            ? 0
+            : p.sections.length - 1
+        if (p.sections[index]) chooseSection(p.sections[index].id)
       } else if (k === 'Space') {
         if (playing) pause()
         else play()

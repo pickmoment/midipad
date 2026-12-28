@@ -59,13 +59,16 @@ export function blank(): Project {
     tracks: [makeTrack([], 0, 'Piano')],
   }
 }
+/** The unpadded duration, including explicit rests and silent sections. */
+export function scoreEnd(p: Project) {
+  return p.tracks.reduce(
+    (max, t) => t.notes.reduce((last, n) => Math.max(last, n.start + n.duration), max),
+    Math.max(barTicks(p) * (p.minBars ?? 0), p.sections?.at(-1)?.end ?? 0),
+  )
+}
 export function endTick(p: Project) {
   const bar = barTicks(p)
-  const last = p.tracks.reduce(
-    (max, t) => t.notes.reduce((last, n) => Math.max(last, n.start + n.duration), max),
-    bar * (p.minBars ?? 1),
-  )
-  return Math.ceil(last / bar) * bar
+  return Math.max(1, Math.ceil(scoreEnd(p) / bar)) * bar
 }
 export const copyNote = (n: Note, delta = 0): Note => ({
   ...n,

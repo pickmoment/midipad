@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  PanelsTopLeft,
   Magnet,
   Music2,
   AudioLines,
@@ -14,6 +15,8 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { clamp } from '@/core/model'
+import { useSections } from '@/features/sections/state'
+import { toggleSections } from '@/features/sections/actions'
 import { Btn } from '@/shared/controls'
 import { toolList } from '@/features/editor/tools'
 import { useEditor, setEditor, setZoom, setTool } from '@/stores/editor'
@@ -23,6 +26,7 @@ import { letters as roots } from '@/core/music/scales'
 
 export default function Toolbar() {
   const panel = useEditor((s) => s.panel)
+  const expanded = useSections((s) => s.expanded)
   const tool = useEditor((s) => s.tool)
   const division = useSettings((s) => s.division)
   const snapping = useSettings((s) => s.snapping)
@@ -72,6 +76,15 @@ export default function Toolbar() {
         <span>편집</span>
       </Btn>
       <Btn icon={AudioLines} cls="eventButton" label="MIDI 이벤트" click={() => open('events')} />
+      <Btn
+        icon={PanelsTopLeft}
+        cls="sectionsButton"
+        label="곡 구성"
+        on={expanded}
+        click={toggleSections}
+      >
+        <span>곡 구성</span>
+      </Btn>
       <Btn icon={WandSparkles} label="빠른 입력 (T)" cls="quick" click={() => open('composer')}>
         <span>빠른 입력</span>
       </Btn>
@@ -86,11 +99,15 @@ export default function Toolbar() {
       </Btn>
       <Btn icon={Ellipsis} cls="more" label="추가 도구" click={() => open('more')} />
       <div className="zoom">
-        <Btn icon={ZoomOut} label="축소" click={() => setZoom(clamp(zoom / 1.25, 0.35, 6))} />
+        <Btn
+          icon={ZoomOut}
+          label="축소"
+          click={() => setZoom(clamp(zoom / 1.25, Math.min(zoom, 0.35), 6))}
+        />
         <button title="배율 초기화" onClick={() => setZoom(1)}>
           {Math.round(zoom * 100)}%
         </button>
-        <Btn icon={ZoomIn} label="확대" click={() => setZoom(clamp(zoom * 1.25, 0.35, 6))} />
+        <Btn icon={ZoomIn} label="확대" click={() => setZoom(Math.min(zoom * 1.25, 6))} />
       </div>
     </nav>
   )

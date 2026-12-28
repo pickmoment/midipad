@@ -21,6 +21,7 @@ import { audioFormats } from '@/features/project/files'
 import { commit, switchProject } from '@/features/project/session'
 import { close, notify } from '@/stores/editor'
 import { cursor } from '@/stores/playback'
+import { useActiveSection } from '@/features/sections/state'
 import { useProject } from '@/stores/project'
 import { canRecord, fileMB, fileSeconds, recordingSeconds } from './input'
 import { useAnalysis } from './useAnalysis'
@@ -58,7 +59,8 @@ export default function Transcribe() {
   } = useAnalysis()
   const recording = phase === 'recording'
   const busy = phase !== 'idle'
-  const position = standalone ? 0 : Math.round(cursor())
+  const section = useActiveSection()
+  const position = standalone ? 0 : (section?.start ?? Math.round(cursor()))
   const name =
     source?.name
       .replace(/\.[^.]+$/, '')
@@ -95,6 +97,13 @@ export default function Transcribe() {
   function apply() {
     stop()
     try {
+      if (
+        !standalone &&
+        section &&
+        track.notes.some((n) => n.start < section.start || n.start + n.duration > section.end)
+      ) {
+        throw Error('변환한 연주가 구간보다 깁니다. 파형 선택을 줄이거나 새 프로젝트로 여세요.')
+      }
       // Notes already include the cursor offset and the project's tempo changes.
       const next = applySong(base, { ...base, tracks: [track] }, 'add', new Set(), 0)
       if (standalone) switchProject(next.project)
@@ -362,7 +371,9 @@ export default function Transcribe() {
                 setStandalone(e.target.value === 'new')
               }}
             >
-              <option value="add">현재 위치에 트랙 추가</option>
+              <option value="add">
+                {section ? section.name + ' 구간에 트랙 추가' : '현재 위치에 트랙 추가'}
+              </option>
               <option value="new">새 프로젝트로 열기</option>
             </select>
           </div>

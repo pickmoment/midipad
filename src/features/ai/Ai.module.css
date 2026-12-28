@@ -264,6 +264,25 @@ dialog:has(.root) :global(.sheetTitle) h2:after {
   align-items: center;
   margin-top: 14px;
 }
+.root .audition {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.root .range {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--bg);
+  border-left: 3px solid;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.range small {
+  margin-left: auto;
+}
 .footer {
   position: sticky;
   bottom: 0;

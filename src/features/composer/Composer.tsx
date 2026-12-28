@@ -1,16 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AudioLines, Check, Drum, Music2, Piano, Play, Plus, Square, Type, X } from 'lucide-react'
 import { audio } from '@/core/audio/player'
-import { arpeggiate, drumPattern, drumPresets } from '@/core/music/patterns'
+import { arpeggiate, drumPattern, drumPresets, fillDrums } from '@/core/music/patterns'
 import { parsePhrase } from '@/core/music/parser'
 import { scaleChords } from '@/core/music/scales'
 import { chordPitches } from '@/core/music/chords'
-import { barTicks, pitchName, uid, type Note, type Project, type Track } from '@/core/model'
+import {
+  barTicks,
+  MAX_NOTES,
+  pitchName,
+  uid,
+  type Note,
+  type Project,
+  type Track,
+  type Section,
+} from '@/core/model'
 import { drumNames } from '@/core/project'
 import { importText } from '@/features/ai/draft'
 import styles from './Composer.module.css'
 
 interface Props {
+  section?: Section
   project: Project
   track: Track
   selected: Note[]
@@ -70,6 +80,7 @@ function MiniRoll({ notes, start, length }: { notes: Note[]; start: number; leng
 }
 
 export default function Composer({
+  section,
   project,
   track,
   selected,
@@ -92,6 +103,9 @@ export default function Composer({
   const [direction, setDirection] = useState<(typeof directions)[number][0]>('up')
   const [rate, setRate] = useState(step)
   const [preset, setPreset] = useState(drumPresets[0])
+  const [fill, setFill] = useState(!!section)
+  const [ending, setEnding] = useState(false)
+  const bars = section ? (section.end - section.start) / bar : 1
   const [hits, setHits] = useState(() => (drumTrack ? drumPattern(preset, ppq, cursor, bar) : []))
   const [audition, setAudition] = useState<Note[] | null>(null)
   const marker = useRef<HTMLDivElement>(null)
@@ -100,8 +114,9 @@ export default function Composer({
   const { notes, error, phraseEnd } = useMemo(() => {
     try {
       let notes: Note[]
-      if (tab === 'drum') notes = hits
-      else if (tab === 'text') {
+      if (tab === 'drum') {
+        notes = section && fill ? fillDrums(hits, cursor, section.end, bar, ending) : hits
+      } else if (tab === 'text') {
         const phrase = parsePhrase(text, ppq, step, cursor, 96, bar)
         return { notes: phrase.notes, error: '', phraseEnd: phrase.end }
       } else if (tab === 'chord') {
@@ -122,6 +137,9 @@ export default function Composer({
   }, [
     tab,
     hits,
+    section,
+    fill,
+    ending,
     text,
     ppq,
     step,
@@ -138,10 +156,18 @@ export default function Composer({
   const start = tab === 'arp' && notes.length ? notes[0].start : cursor
   const end =
     tab === 'drum'
-      ? cursor + bar
+      ? section && fill
+        ? section.end
+        : Math.round(cursor + bar)
       : notes.reduce((v, n) => Math.max(v, n.start + n.duration), phraseEnd ?? start)
 
   const playing = audition === notes
+  const exceeds = section && (start < section.start || end > section.end)
+  const tooMany =
+    project.tracks.reduce((sum, t) => sum + t.notes.length, 0) +
+      notes.length -
+      (tab === 'arp' ? selected.length : 0) >
+    MAX_NOTES
   function stop() {
     audio.stop()
     setAudition(null)
@@ -189,6 +215,12 @@ export default function Composer({
 
   return (
     <div className={styles.root}>
+      {section && (
+        <p>
+          {section.name} · {+bars.toFixed(3)}마디 ·{' '}
+          {tab === 'arp' ? '선택한 화음 교체' : '구간 시작부터 삽입'}
+        </p>
+      )}
       <div className={styles.tabs} aria-label="입력 방식">
         {tabs
           .filter(([id]) => (drumTrack ? id === 'drum' || id === 'text' : id !== 'drum'))
@@ -363,6 +395,23 @@ export default function Composer({
 
       {tab === 'drum' && (
         <>
+          {section && (
+            <div className={styles.row}>
+              <label>
+                <input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} /> 구간
+                채우기
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={ending}
+                  disabled={!fill}
+                  onChange={(e) => setEnding(e.target.checked)}
+                />{' '}
+                마지막 마디 필인
+              </label>
+            </div>
+          )}
           <div className={styles.presets}>
             {drumPresets.map((name) => (
               <button
@@ -413,6 +462,13 @@ export default function Composer({
         )}
         <div className={styles.marker} hidden={!playing} ref={marker} />
       </div>
+      {(exceeds || tooMany) && (
+        <p role="alert">
+          {tooMany
+            ? '음표가 20만 개를 넘습니다.'
+            : '선택한 구간을 벗어납니다. 입력을 줄이거나 전체 곡으로 전환하세요.'}
+        </p>
+      )}
       <div className={styles.footer}>
         <button disabled={!notes.length} onClick={listen}>
           {playing ? <Square size={13} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
@@ -421,7 +477,11 @@ export default function Composer({
         <span>
           <Music2 size={14} /> {notes.length}개
         </span>
-        <button className={styles.primary} disabled={!notes.length} onClick={insert}>
+        <button
+          className={styles.primary}
+          disabled={!notes.length || exceeds || tooMany}
+          onClick={insert}
+        >
           {tab === 'arp' ? (
             <>
               <Check size={16} />

@@ -1,6 +1,7 @@
 import type { MidiData, MidiEvent } from 'midi-file'
 import { readMidi } from './midi/reader'
 import { colors, MAX_NOTES, type Note, type Project, type Track } from './model'
+import { checkedSections } from './sections'
 
 const MiB = 1024 * 1024
 
@@ -123,7 +124,7 @@ function checkedSource(source: MidiData, ppq: number): MidiData {
   check(source && source.header && Array.isArray(source.tracks))
   const { format, numTracks, ticksPerBeat } = source.header
   check((format === 0 || format === 1) && ticksPerBeat === ppq)
-  check(source.tracks.length === numTracks && numTracks <= 1024)
+  check(source.tracks.length === numTracks && numTracks >= 1 && numTracks <= 1024)
   let count = 0
   for (const events of source.tracks) {
     check(Array.isArray(events))
@@ -160,7 +161,13 @@ export function checkedProject(p: Project): Project {
       sourceIndices.add(integer(t.sourceIndex, 0, source.tracks.length - 1))
     }
     if (t.volume !== undefined) check(Number.isFinite(t.volume) && t.volume >= 0 && t.volume <= 2)
+    if (t.generated !== undefined) {
+      const g = t.generated
+      check(g && (g.source === 'ai' || g.source === 'arranger'))
+      check(typeof g.part === 'string' && g.part.length > 0 && g.part.length <= 255)
+    }
     return {
+      ...(t.generated && { generated: { source: t.generated.source, part: t.generated.part } }),
       id: unique(t.id),
       name: label(t.name, `Track ${i + 1}`),
       color:
@@ -186,6 +193,10 @@ export function checkedProject(p: Project): Project {
         }
         if (n.channel !== undefined) note.channel = integer(n.channel, 0, 15)
         if (n.releaseVelocity !== undefined) note.releaseVelocity = integer(n.releaseVelocity)
+        if (n.generated !== undefined) {
+          check(typeof n.generated === 'string' && n.generated.length > 0 && n.generated.length <= 512)
+          note.generated = n.generated
+        }
         if (n.sourceOrder !== undefined) {
           check(Array.isArray(n.sourceOrder) && n.sourceOrder.length === 2)
           note.sourceOrder = [
@@ -211,6 +222,10 @@ export function checkedProject(p: Project): Project {
     result.keyName = p.keyName
   }
   if (p.minBars !== undefined) result.minBars = integer(p.minBars, 1, 10000)
+  if (p.sections !== undefined) {
+    const sections = checkedSections(result, p.sections)
+    if (sections.length) result.sections = sections
+  }
   return result
 }
 

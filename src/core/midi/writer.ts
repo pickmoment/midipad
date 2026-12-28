@@ -1,5 +1,6 @@
 import { writeMidi as encodeMidi, type MidiData, type MidiEvent } from 'midi-file'
 import { clamp, type Track, type Project, DEFAULT_BPM } from '../model'
+import { scoreEnd } from '../project'
 import { displayName, midiText, bpmOf, microsOf, isMusicTrack } from './shared'
 interface TimedEvent {
   tick: number
@@ -148,6 +149,20 @@ export function writeMidi(p: Project): Uint8Array<ArrayBuffer> {
     if (t.sourceIndex === undefined || !source[t.sourceIndex]) tracks.push(trackEvents([], t))
   }
   if (!tracks.length) tracks.push([])
+
+  // The readable name comes first for DAWs. A reserved suffix distinguishes
+  // editable ranges (including gaps and a silent ending) from ordinary markers.
+  if (p.sections?.length) {
+    for (const s of p.sections) {
+      const text = midiText(`${s.name} [MidiPad:${s.end - s.start}:${s.color}]`)
+      tracks[0].push({ tick: s.start, order: -0.75, event: { type: 'marker', deltaTime: 0, text } })
+    }
+    tracks[0].push({
+      tick: Math.ceil(scoreEnd(p)),
+      order: Infinity,
+      event: { type: 'endOfTrack', deltaTime: 0 },
+    })
+  }
 
   // Only the initial tempo and meter are controlled by the toolbar. Preserve
   // subsequent changes and exact source microseconds when BPM is unchanged.

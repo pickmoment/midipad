@@ -1,6 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BookOpen, Download, Sparkles, Import } from 'lucide-react'
 import { syntaxGuide } from '@/core/ai/prompt'
+import { sectionBars } from '@/core/sections'
+import { useProject } from '@/stores/project'
+import { useActiveSection } from '@/features/sections/state'
 import { download } from '@/services/fileSystem'
 import { useDraft } from './draft'
 import CopyButton from './CopyButton'
@@ -84,6 +87,10 @@ function Guide() {
 
 export default function AiComposer() {
   const tab = useDraft((s) => s.tab)
+  const active = useActiveSection()
+  const p = useProject((s) => s.project)
+  const [useRange, setRange] = useState(true)
+  const section = useRange ? active : undefined
   // A later session may have a different project or selection.
   useEffect(
     () => () => {
@@ -101,10 +108,28 @@ export default function AiComposer() {
           </button>
         ))}
       </div>
+      {active && tab !== 'guide' && (
+        <label className={styles.range} style={{ borderLeftColor: active.color }}>
+          <input
+            type="checkbox"
+            checked={useRange}
+            onChange={(e) => {
+              setRange(e.target.checked)
+              useDraft.setState({ scope: 0 })
+            }}
+          />
+          <strong>
+            {active.name} · {sectionBars(p, active)}마디
+          </strong>
+          <small>
+            {tab === 'generate' ? '구간 길이와 앞뒤 구성을 지침에 포함' : '이 구간에 맞춰 가져오기'}
+          </small>
+        </label>
+      )}
       {tab === 'generate' ? (
-        <Generate />
+        <Generate section={section} />
       ) : tab === 'import' ? (
-        <ImportSong example={example} />
+        <ImportSong example={example} section={section} />
       ) : (
         <Guide />
       )}

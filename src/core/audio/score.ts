@@ -10,6 +10,7 @@ export type Cue = {
   velocity: number
   pan: number
   level?: number
+  levels?: { time: number; value: number }[]
   bends?: { time: number; value: number }[]
 }
 export const DRUMS = -1
@@ -79,6 +80,13 @@ export function makeScore(p: Project, start: number, end: number) {
   for (const track of p.tracks) {
     if (track.muted || (solo && !track.solo) || track.volume === 0) continue
     const channels = channelEvents(p, track)
+    const mix: Point[] = []
+    for (const section of p.sections ?? []) {
+      const setting = section.mix?.[track.id]
+      if (!setting) continue
+      mix.push({ tick: section.start, value: setting.muted ? 0 : setting.volume })
+      mix.push({ tick: section.end, value: 1 })
+    }
     for (const note of track.notes) {
       if (note.start >= end || note.velocity <= 0) continue
       const channel = note.channel ?? track.channel
@@ -95,6 +103,10 @@ export function makeScore(p: Project, start: number, end: number) {
       const to = Math.min(end, off)
       const volume = (valueAt(ch.volume, on, 127) * valueAt(ch.expression, on, 127)) / 127 ** 2
       if (!volume) continue
+      const baseLevel = volume * (track.volume ?? 1)
+      const level = baseLevel * valueAt(mix, on, 1)
+      const change = indexAfter(mix, on)
+      if (!level && (drum || change >= mix.length || mix[change].tick >= to)) continue
       const cue: Cue = {
         time: at - offset,
         duration: tickToSeconds(p, to) - at,
@@ -103,8 +115,16 @@ export function makeScore(p: Project, start: number, end: number) {
           : valueAt(ch.program, note.start, channel === track.channel ? track.program : 0),
         pitch: note.pitch,
         velocity: note.velocity,
-        level: volume * (track.volume ?? 1),
+        level,
         pan: (valueAt(ch.pan, on, 64) - 64) / 64,
+      }
+      // A held note should follow the mixer across boundaries without a new attack.
+      if (!drum) {
+        for (let i = change; i < mix.length && mix[i].tick < to; i++) {
+          if (mix[i + 1]?.tick === mix[i].tick) continue
+          cue.levels ??= []
+          cue.levels.push({ time: tickToSeconds(p, mix[i].tick) - at, value: baseLevel * mix[i].value })
+        }
       }
       if (!drum && ch.bend.length) {
         cue.bends = [{ time: 0, value: valueAt(ch.bend, on, 0) }]

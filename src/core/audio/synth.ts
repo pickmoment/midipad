@@ -125,7 +125,11 @@ export class Synth {
     const ctx = this.ctx
     const level = ctx.createGain()
     const strength = clamp(cue.velocity / 127, 0, 1)
-    level.gain.value = 0.235 * strength ** 1.32 * (cue.level ?? 1)
+    const amplitude = 0.235 * strength ** 1.32
+    level.gain.value = amplitude * (cue.level ?? 1)
+    for (const point of cue.levels ?? []) {
+      level.gain.setTargetAtTime(amplitude * point.value, at + point.time, 0.005)
+    }
     if (cue.pan !== 0) {
       const pan = ctx.createStereoPanner()
       pan.pan.value = cue.pan

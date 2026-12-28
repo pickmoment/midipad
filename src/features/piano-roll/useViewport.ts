@@ -20,7 +20,7 @@ export function useViewport({ p, t, zoom, velocity, playing, offset, setOffset }
   const narrow = width < 670
   const keys = narrow ? 48 : 72
   const blackWidth = Math.round(keys * 0.62)
-  const vh = velocity ? clamp(Math.round(height * 0.19), 68, 142) : 0
+  const vh = velocity && height >= 160 ? clamp(Math.round(height * 0.19), 68, 142) : 0
   const bottom = height - vh
   const row = clamp(Math.floor((bottom - ruler) / 24), 14, 25)
   const grid = width - keys

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { blank } from '@/core/project'
 import { demo } from '@/core/demo'
+import { toggleSections } from '@/features/sections/actions'
 import { switchProject } from '@/features/project/session'
 import { input, save } from '@/features/project/files'
 import { actions } from '@/features/editor/tools'
@@ -19,6 +20,13 @@ export default function CommandPalette() {
     ['파일 열기', () => input.current?.click()],
     ['MIDI 저장', () => save()],
     ['내보내기', () => open('export')],
+    [
+      '곡 구성 · 섹션 편집기',
+      () => {
+        close()
+        toggleSections()
+      },
+    ],
     ['빠른 입력', () => open('composer')],
     ['작곡 도우미 · 코드 추천과 자동 반주', () => open('arranger')],
     ['AI 작곡', () => open('ai')],

@@ -10,12 +10,12 @@ import {
 } from 'lucide-react'
 import { parseSong } from '@/core/ai/parse'
 import { repairPrompt } from '@/core/ai/prompt'
-import { applySong } from '@/core/ai/transfer'
+import { applySectionSong, applySong, sectionPreviewRange, sectionSongProblem } from '@/core/ai/transfer'
 import { audio } from '@/core/audio/player'
-import { barTicks, type Project } from '@/core/model'
+import { barTicks, type Project, type Section } from '@/core/model'
 import { commit, switchProject } from '@/features/project/session'
 import { useProject } from '@/stores/project'
-import { cursor } from '@/stores/playback'
+import { cursor, tick } from '@/stores/playback'
 import { setSettings } from '@/stores/settings'
 import { close, notify } from '@/stores/editor'
 import { useDraft } from './draft'
@@ -23,7 +23,7 @@ import CopyButton from './CopyButton'
 import styles from './Ai.module.css'
 
 type Song = ReturnType<typeof parseSong>
-type Target = 'new' | 'add' | 'replace'
+type Target = 'new' | 'add' | 'replace' | 'section' | 'layer'
 function inspect(raw: string, project: Project) {
   if (!raw.trim()) return {}
   try {
@@ -83,15 +83,26 @@ function Summary({ song }: { song: Song }) {
   )
 }
 
-function Apply({ song }: { song: Song }) {
+function Apply({ song, section }: { song: Song; section?: Section }) {
   const project = useProject((s) => s.project)
   const selection = useProject((s) => s.selection)
-  const [target, setTarget] = useState<Target>('new')
+  const raw = useDraft((s) => s.raw)
+  const language = useDraft((s) => s.options?.language ?? 'ko')
+  const [target, setTarget] = useState<Target>(section ? 'section' : 'new')
   const [playing, setPlaying] = useState(false)
+  const [transitions, setTransitions] = useState(false)
   const [error, setError] = useState('')
   const progress = useRef<HTMLProgressElement>(null)
   const position = Math.round(cursor())
   const p = song.project
+  const problem = section ? sectionSongProblem(project, section, p, song.bars) : ''
+  const previewSection = section && !problem ? section : undefined
+  function sectionResult(range: Section) {
+    return applySectionSong(project, range, p, song.bars, {
+      source: 'ai',
+      layer: target === 'layer',
+    }).result
+  }
   function stop() {
     audio.stop()
     setPlaying(false)
@@ -104,16 +115,20 @@ function Apply({ song }: { song: Song }) {
       return
     }
     try {
+      setError('')
       setPlaying(true)
-      const end = barTicks(p) * song.bars
+      const preview = previewSection ? sectionResult(previewSection).project : p
+      const { start, end } = previewSection
+        ? sectionPreviewRange(preview, previewSection, transitions)
+        : { start: 0, end: barTicks(p) * song.bars }
       audio.play(
-        p,
-        0,
+        preview,
+        start,
         end,
         false,
         false,
         (tick) => {
-          if (progress.current) progress.current.value = tick / end
+          if (progress.current) progress.current.value = (tick - start) / (end - start)
         },
         stop,
       )
@@ -125,7 +140,14 @@ function Apply({ song }: { song: Song }) {
   function apply() {
     stop()
     try {
-      if (target === 'new') {
+      if (target === 'section' || target === 'layer') {
+        if (!section) return
+        const result = sectionResult(section)
+        commit(result.project)
+        useProject.setState({ trackId: result.trackId, selection: result.selection })
+        tick(section.start)
+        close()
+      } else if (target === 'new') {
         switchProject(p)
         if (song.key) setSettings(song.key)
       } else {
@@ -148,36 +170,77 @@ function Apply({ song }: { song: Song }) {
           {playing ? '정지' : '미리 듣기'}
         </button>
         <progress aria-label="미리 듣기 진행률" ref={progress} max={1} value={0} />
+        {previewSection && (
+          <label className={styles.audition}>
+            <input
+              type="checkbox"
+              checked={transitions}
+              onChange={(e) => {
+                stop()
+                setTransitions(e.target.checked)
+              }}
+            />
+            앞뒤 한 마디씩 함께 듣기
+          </label>
+        )}
       </div>
       <label>
         적용 방법
         <select
           value={target}
           onChange={(e) => {
+            stop()
             setTarget(e.target.value as Target)
             setError('')
           }}
         >
-          <option value="new">새 프로젝트로 열기</option>
-          <option value="add">현재 프로젝트에 트랙 추가</option>
-          <option value="replace" disabled={!selection.size}>
-            선택한 노트 교체 ({selection.size}개)
-          </option>
+          {section ? (
+            <>
+              <option value="section">구간에 적용 · 기존 AI 음표 교체</option>
+              <option value="layer">구간에 추가 · 기존 연주 유지</option>
+            </>
+          ) : (
+            <>
+              <option value="new">새 프로젝트로 열기</option>
+              <option value="add">현재 프로젝트에 트랙 추가</option>
+              <option value="replace" disabled={!selection.size}>
+                선택한 노트 교체 ({selection.size}개)
+              </option>
+            </>
+          )}
         </select>
       </label>
       <small>
-        {target === 'new'
-          ? '지금 작업은 최근 프로젝트에 보관합니다.'
-          : target === 'add'
-            ? '현재 재생 위치(' +
-              position +
-              '틱)에 새 트랙을 추가합니다. 기존 곡의 템포와 박자를 유지합니다.'
-            : '첫 선택 음부터 트랙 순서대로 교체합니다. 선택한 트랙 수와 입력 트랙 수가 같아야 하며 기존 악기와 템포를 유지합니다.'}
+        {section
+          ? `‘${section.name}’ 시작점부터 현재 템포(${project.bpm} BPM)로 적용합니다. ` +
+            (target === 'layer'
+              ? '기존 연주와 함께 재생합니다.'
+              : '이 구간에서 AI로 가져온 음표 중 수정하지 않은 음표만 교체합니다.')
+          : target === 'new'
+            ? '지금 작업은 최근 프로젝트에 보관합니다.'
+            : target === 'add'
+              ? '현재 재생 위치(' +
+                position +
+                '틱)에 새 트랙을 추가합니다. 기존 곡의 템포와 박자를 유지합니다.'
+              : '첫 선택 음부터 트랙 순서대로 교체합니다. 선택한 트랙 수와 입력 트랙 수가 같아야 하며 기존 악기와 템포를 유지합니다.'}
       </small>
+      {problem && (
+        <div className={styles.issues}>
+          <div role="alert">{problem}</div>
+          <CopyButton
+            label="구간에 맞게 AI 수정 요청 복사"
+            text={repairPrompt(raw, [problem, ...song.warnings], language)}
+          />
+        </div>
+      )}
       {error && <div role="alert">{error}</div>}
       <div className={styles.footer}>
-        <small>미리 듣기는 입력 악보 기준입니다.</small>
-        <button className={styles.action} onClick={apply}>
+        <small>
+          {previewSection
+            ? '미리 듣기로 적용 후의 구간을 확인하세요.'
+            : '미리 듣기는 입력 악보 기준입니다.'}
+        </small>
+        <button className={styles.action} onClick={apply} disabled={!!problem}>
           <ArrowDownToLine size={16} />
           가져오기
         </button>
@@ -186,7 +249,7 @@ function Apply({ song }: { song: Song }) {
   )
 }
 
-export default function ImportSong({ example }: { example: string }) {
+export default function ImportSong({ example, section }: { example: string; section?: Section }) {
   const p = useProject((s) => s.project)
   const raw = useDraft((s) => s.raw)
   const language = useDraft((s) => s.options?.language ?? 'ko')
@@ -269,7 +332,9 @@ export default function ImportSong({ example }: { example: string }) {
           </div>
         </div>
       )}
-      {song && <Apply key={song.project.tracks[0].id} song={song} />}
+      {song && (
+        <Apply key={song.project.tracks[0].id + (section?.id ?? '')} song={song} section={section} />
+      )}
       {!raw.trim() && (
         <small>
           적용하기 전에 박자와 악기를 확인하고 미리 들을 수 있습니다. 내보낸 .txt 파일은 상단 열기에서

@@ -1,4 +1,6 @@
 import { instruments } from '../project'
+import { barTicks, type Project, type Section } from '../model'
+import { chordRange, sectionBars } from '../sections'
 
 type Language = 'ko' | 'en'
 
@@ -177,7 +179,21 @@ function timing(options: PromptOptions) {
     : `Each bar holds ${equation} quarter-note beats.${total ? ` Total per track is ${beats}${total} beats.` : ''}`
 }
 
-export function buildPrompt(options: PromptOptions, reference = ''): string {
+export function sectionTiming(project: Project, section: Section) {
+  return {
+    bpm: String(project.bpm),
+    meter: project.numerator + '/' + project.denominator,
+    bars: String(sectionBars(project, section)),
+    form: '',
+  }
+}
+
+export function buildPrompt(
+  options: PromptOptions,
+  reference = '',
+  context?: { project: Project; section: Section },
+): string {
+  if (context) options = { ...options, ...sectionTiming(context.project, context.section) }
   const { language, loop } = options
   const ko = language === 'ko'
   const task = tasks.find((t) => t === options.task.trim())
@@ -195,6 +211,32 @@ export function buildPrompt(options: PromptOptions, reference = ''): string {
       .map((v) => (translate && !ko ? (presets.get(v) ?? v) : v))
       .join(', ')
     if (text) request.push(`${label} — ${text}`)
+  }
+  if (context) {
+    const { project, section } = context
+    const sections = project.sections ?? []
+    const index = sections.findIndex((s) => s.id === section.id)
+    const describe = (s: Section) =>
+      ko ? `${s.name} (${sectionBars(project, s)}마디)` : `${s.name} (${sectionBars(project, s)} bars)`
+    detail(ko ? '작곡할 구간' : 'Target section', describe(section))
+    if (index > 0) detail(ko ? '이전 구간' : 'Previous section', describe(sections[index - 1]))
+    if (index >= 0 && sections[index + 1])
+      detail(ko ? '다음 구간' : 'Next section', describe(sections[index + 1]))
+    if (section.arrangement) {
+      const chords = chordRange(section.arrangement.symbols, +options.bars)
+      detail(ko ? '구간 코드 진행' : 'Section chords', chords.join(' | '))
+    }
+    request.push(
+      ko
+        ? `앞뒤 흐름을 고려해 이 구간만 정확히 ${options.bars}마디 작성하세요. 첫 박은 0으로 두고 다른 구간이나 시작 전 쉼표는 넣지 마세요.`
+        : `Write exactly ${options.bars} bars for this section alone. Connect smoothly to its neighbors. Start at beat 0 without other sections or padding before the section.`,
+    )
+    if (Math.round(+options.bars * barTicks(project)) > section.end - section.start) {
+      const beats = (section.end - section.start) / project.ppq
+      request.push(
+        ko ? `첫 박부터 ${beats}박 이후에는 쉼표만 사용하세요.` : `Use only rests after beat ${beats}.`,
+      )
+    }
   }
   detail(ko ? '아이디어' : 'Idea', options.idea)
   detail(ko ? '장르' : 'Genre', options.genre, true)

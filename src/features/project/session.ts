@@ -7,6 +7,7 @@ import { loadRecent, saveCurrent, saveRecent } from '@/services/storage'
 import { useProject, activeTrack, pushProject, travel } from '@/stores/project'
 import { play, pause, stop, cursor, tick, usePlayback } from '@/stores/playback'
 import { setEditor, notify } from '@/stores/editor'
+import { activeSection, clearSection, useSections } from '@/features/sections/state'
 
 export const useSession = create(() => ({ recent: [] as Project[], saved: '저장 중' }))
 export function useAutosave() {
@@ -59,7 +60,14 @@ export function history(redo = false) {
     resetFileHandle()
   pause()
   useProject.setState(next)
-  tick(Math.min(endTick(next.project), cursor()))
+  const section = activeSection()
+  if (!section) clearSection()
+  else useSections.setState({ focus: { start: section.start, end: section.end, fit: false } })
+  tick(
+    section && (cursor() < section.start || cursor() >= section.end)
+      ? section.start
+      : Math.min(endTick(next.project), cursor()),
+  )
 }
 export function switchProject(project: Project) {
   const previous = useProject.getState().project
@@ -70,6 +78,7 @@ export function switchProject(project: Project) {
   ].slice(0, 3)
   useSession.setState({ recent: older })
   saveRecent(older).catch(() => notify('최근 프로젝트를 저장할 공간이 부족합니다.'))
+  useSections.setState(useSections.getInitialState())
   stop()
   resetFileHandle()
   useProject.setState((state) => ({

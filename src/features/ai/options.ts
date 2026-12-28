@@ -1,4 +1,4 @@
-import type { Project } from '@/core/model'
+import type { Project, Section } from '@/core/model'
 import type { PromptOptions } from '@/core/ai/prompt'
 import { letters } from '@/core/music/scales'
 import { useSettings } from '@/stores/settings'
@@ -35,8 +35,8 @@ export const advanced = [
   ['freedom', 'AI 자율성', ['자유롭게', '일부 지정', '엄격하게']],
 ] as const
 
-export function defaults(p: Project): PromptOptions {
-  const { root, mode } = useSettings.getState()
+export function defaults(p: Project, section?: Section): PromptOptions {
+  const { root, mode } = section?.arrangement ?? useSettings.getState()
   return {
     idea: '',
     task: '전체 작곡',

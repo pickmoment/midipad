@@ -1,6 +1,17 @@
-import { barTicks, MAX_NOTES, pitchName, uid, type Note, type Project, type Track } from '../model'
-import { instrument, makeTrack, titleFor } from '../project'
+import {
+  barTicks,
+  MAX_NOTES,
+  pitchName,
+  uid,
+  type Note,
+  type Project,
+  type Section,
+  type Track,
+} from '../model'
+import { endTick, instrument, makeTrack, titleFor } from '../project'
+import { sectionBars } from '../sections'
 import { songLimits } from './parse'
+import { generatedSignature, occupiedSlots } from './generated'
 
 function selectedParts(project: Project, selection?: Set<string>) {
   const parts: { track: Track; notes: Note[] }[] = []
@@ -147,29 +158,12 @@ function occupiedChannels(project: Project) {
   return used
 }
 
-export function applySong(
-  project: Project,
-  song: Project,
-  target: 'add' | 'replace',
-  selection: Set<string>,
-  cursor: number,
-): { project: Project; trackId: string; selection: Set<string> } {
+function prepareSong(project: Project, song: Project, offset: number) {
   if (song.ppq !== project.ppq)
     throw Error('곡의 시간 해상도(PPQ)가 달라요. 현재 프로젝트에서 다시 읽어 주세요.')
   if (!song.tracks.length || song.tracks.some((t) => !t.notes.length))
     throw Error('모든 트랙에 음표가 있어야 해요.')
-  const selected = target === 'replace' ? selectedParts(project, selection) : undefined
-  if (selected && selected.parts.length !== song.tracks.length)
-    throw Error(
-      `선택한 트랙 수(${selected.parts.length})와 입력한 트랙 수(${song.tracks.length})가 같아야 해요.`,
-    )
-  const offset = selected?.origin ?? Math.round(cursor)
   if (!Number.isSafeInteger(offset) || offset < 0) throw Error('삽입 위치를 확인해 주세요.')
-  const count = (p: Project) => p.tracks.reduce((sum, t) => sum + t.notes.length, 0)
-  if (count(project) + count(song) - (selected?.count ?? 0) > MAX_NOTES)
-    throw Error('프로젝트의 음표가 200,000개를 넘어요.')
-  if (!selected && project.tracks.length + song.tracks.length > 256)
-    throw Error('프로젝트에는 트랙을 256개까지 넣을 수 있어요.')
 
   const limit = tickLimit(project)
   const nextSelection = new Set<string>()
@@ -191,6 +185,40 @@ export function applySong(
       return { id, pitch, start: start + offset, duration, velocity, channel }
     })
   }
+  function finish(tracks: Track[], trackId: string) {
+    if (tracks.length > 256) throw Error('프로젝트에는 트랙을 256개까지 넣을 수 있어요.')
+    if (tracks.reduce((sum, t) => sum + t.notes.length, 0) > MAX_NOTES)
+      throw Error('프로젝트의 음표가 200,000개를 넘어요.')
+    return { project: { ...project, tracks }, trackId, selection: nextSelection }
+  }
+  return { insert, finish, nextSelection }
+}
+
+function allocateTrack(tracks: Track[], input: Track, used: Set<number>) {
+  const track = makeTrack(tracks, instrument(input), input.name)
+  if (input.channel !== 9) {
+    let channel = 0
+    while (used.has(channel)) channel++
+    if (channel >= 16) throw Error('사용 가능한 MIDI 채널이 없어요. 추가할 트랙 수를 줄여 주세요.')
+    track.channel = channel
+    used.add(channel)
+  }
+  return track
+}
+
+export function applySong(
+  project: Project,
+  song: Project,
+  target: 'add' | 'replace',
+  selection: Set<string>,
+  cursor: number,
+) {
+  const selected = target === 'replace' ? selectedParts(project, selection) : undefined
+  if (selected && selected.parts.length !== song.tracks.length)
+    throw Error(
+      `선택한 트랙 수(${selected.parts.length})와 입력한 트랙 수(${song.tracks.length})가 같아야 해요.`,
+    )
+  const { insert, finish } = prepareSong(project, song, selected?.origin ?? Math.round(cursor))
   const tracks = project.tracks.slice()
   let trackId: string
   if (selected) {
@@ -205,18 +233,99 @@ export function applySong(
   } else {
     const used = occupiedChannels(project)
     for (const input of song.tracks) {
-      const track = makeTrack(tracks, instrument(input), input.name)
-      if (input.channel !== 9) {
-        let channel = 0
-        while (used.has(channel)) channel++
-        if (channel >= 16) throw Error('사용 가능한 MIDI 채널이 없어요. 추가할 트랙 수를 줄여 주세요.')
-        track.channel = channel
-        used.add(channel)
-      }
+      const track = allocateTrack(tracks, input, used)
       track.notes = insert(input, track.channel)
       tracks.push(track)
     }
     trackId = tracks[project.tracks.length].id
   }
-  return { project: { ...project, tracks }, trackId, selection: nextSelection }
+  return finish(tracks, trackId)
+}
+
+export function sectionSongProblem(project: Project, section: Section, song: Project, bars: number) {
+  if (song.numerator !== project.numerator || song.denominator !== project.denominator)
+    return `구간의 박자에 맞게 @time ${project.numerator}/${project.denominator}로 작성해 주세요.`
+  const length = sectionBars(project, section)
+  if (bars !== length)
+    return `‘${section.name}’은 ${length}마디예요. 입력한 ${bars}마디를 ${length}마디로 맞춰 주세요.`
+  if (song.tracks.some((t) => t.notes.some((n) => n.start + n.duration > section.end - section.start)))
+    return `구간 끝을 넘는 음표가 있어요. ${(section.end - section.start) / project.ppq}박 이내로 줄여 주세요.`
+  return ''
+}
+
+export function sectionPreviewRange(project: Project, section: Section, transitions: boolean) {
+  const bar = transitions ? barTicks(project) : 0
+  return {
+    start: Math.max(0, section.start - bar),
+    end: Math.min(endTick(project), section.end + bar),
+  }
+}
+
+type SectionTarget = { source: 'arranger'; parts: string[] } | { source: 'ai'; layer: boolean }
+
+// Both generators produce a score relative to beat zero. Only replace notes
+// from the same generator, wholly contained in this section and still intact.
+export function applySectionSong(
+  project: Project,
+  section: Section,
+  song: Project,
+  bars: number,
+  target: SectionTarget,
+) {
+  const current = project.sections?.find((s) => s.id === section.id)
+  if (!current || current.start !== section.start || current.end !== section.end)
+    throw Error('구간이 변경됐어요. 다시 선택해 주세요.')
+  const problem = sectionSongProblem(project, section, song, bars)
+  if (problem) throw Error(problem)
+  const { insert, finish, nextSelection } = prepareSong(project, song, section.start)
+  const { source } = target
+  const replace = source === 'arranger' || !target.layer
+  const overlaps = (n: Note) => n.start < section.end && n.start + n.duration > section.start
+  const emptied = new Set<string>()
+  const retained = project.tracks.map((track) => {
+    if (!replace || track.generated?.source !== source) return track
+    const notes = track.notes.filter(
+      (n) =>
+        n.start < section.start ||
+        n.start + n.duration > section.end ||
+        !n.generated ||
+        n.generated !== generatedSignature(n, section),
+    )
+    if (notes.length === track.notes.length) return track
+    if (!notes.length) emptied.add(track.id)
+    return { ...track, notes }
+  })
+  const claimed = new Set<string>()
+  const lanes = song.tracks.map((input, i) => {
+    const part = target.source === 'arranger' ? target.parts[i] : String(instrument(input))
+    const lane = retained.find(
+      (t) =>
+        t.generated?.source === source &&
+        t.generated.part === part &&
+        instrument(t) === instrument(input) &&
+        !claimed.has(t.id) &&
+        (replace || !t.notes.some(overlaps)),
+    )
+    if (lane) claimed.add(lane.id)
+    return { input, part, lane }
+  })
+  const tracks = retained.filter((t) => !emptied.has(t.id) || claimed.has(t.id))
+  const used = occupiedChannels({ ...project, tracks })
+  const preview = lanes.map(({ input, part, lane }) => {
+    const track = lane ?? allocateTrack(tracks, input, used)
+    const occupied = replace ? occupiedSlots(track.notes, section) : new Set<string>()
+    const notes = insert(input, track.channel).filter((n) => {
+      if (occupied.has(n.start + ':' + n.pitch)) {
+        nextSelection.delete(n.id)
+        return false
+      }
+      n.generated = generatedSignature(n, section)
+      return true
+    })
+    const updated = { ...track, generated: { source, part }, notes: track.notes.concat(notes) }
+    if (lane) tracks[tracks.indexOf(lane)] = updated
+    else tracks.push(updated)
+    return { ...updated, notes: updated.notes.filter(overlaps), muted: false, solo: false }
+  })
+  return { result: finish(tracks, preview[0].id), tracks: preview }
 }

@@ -6,6 +6,7 @@ import { useEditor, close, titles, type Dialog } from '@/stores/editor'
 import { useSettings, stepTicks } from '@/stores/settings'
 import { useProject, activeTrack } from '@/stores/project'
 import { cursor } from '@/stores/playback'
+import { useActiveSection } from '@/features/sections/state'
 
 const Composer = lazy(() => import('@/features/composer/Composer'))
 const Arranger = lazy(() => import('@/features/arranger/Arranger'))
@@ -16,6 +17,7 @@ const ProjectDialogs = lazy(() => import('@/features/project/ProjectDialogs'))
 const TrackDialogs = lazy(() => import('@/features/tracks/TrackDialogs'))
 const SettingsDialogs = lazy(() => import('@/features/settings/SettingsDialogs'))
 const EditorDialogs = lazy(() => import('@/features/editor/EditorDialogs'))
+const SectionMixer = lazy(() => import('@/features/sections/SectionMixer'))
 
 const panels = {
   ai: AiComposer,
@@ -25,6 +27,7 @@ const panels = {
   events: EventsDialog,
   file: ProjectDialogs,
   export: ProjectDialogs,
+  sectionMix: SectionMixer,
   track: TrackDialogs,
   add: TrackDialogs,
   merge: TrackDialogs,
@@ -40,6 +43,7 @@ const panels = {
 } satisfies Record<Dialog, ComponentType>
 
 function ComposerDialog() {
+  const section = useActiveSection()
   const p = useProject((s) => s.project)
   const t = useProject(activeTrack)
   const sel = useProject((s) => s.selection)
@@ -54,7 +58,8 @@ function ComposerDialog() {
       track={t}
       selected={selected}
       step={step}
-      cursor={Math.round(cursor())}
+      section={section}
+      cursor={section?.start ?? Math.round(cursor())}
       root={root}
       mode={mode}
       onInsert={insert}
@@ -64,9 +69,18 @@ function ComposerDialog() {
 }
 
 function EventsDialog() {
+  const section = useActiveSection()
   const project = useProject((s) => s.project)
   const track = useProject(activeTrack)
-  return <Events track={track} project={project} cursor={Math.round(cursor())} onChange={commit} />
+  const position = Math.round(cursor())
+  return (
+    <Events
+      track={track}
+      project={project}
+      cursor={section && position >= section.end ? section.start : position}
+      onChange={commit}
+    />
+  )
 }
 
 export default function Dialogs() {

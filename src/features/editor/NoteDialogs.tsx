@@ -1,6 +1,7 @@
 import { AudioLines } from 'lucide-react'
 import { pitchName } from '@/core/model'
 import { patch } from '@/features/project/session'
+import { useActiveSection, sectionNotes } from '@/features/sections/state'
 
 import { actions } from '@/features/editor/tools'
 import { apply } from '@/features/editor/commands'
@@ -13,6 +14,8 @@ export default function NoteDialogs() {
   const dialog = useEditor((s) => s.dialog)
   const edit = useEditor((s) => s.edit)
   const t = useProject(activeTrack)
+  const section = useActiveSection()
+  const count = sectionNotes(t.notes, section).length
   const sel = useProject((s) => s.selection)
   const note = useEditor((s) => s.note)
   const p = useProject((s) => s.project)
@@ -33,7 +36,7 @@ export default function NoteDialogs() {
           <p>
             {sel.size
               ? '선택한 노트 ' + sel.size + '개'
-              : t.name + ' 트랙의 노트 ' + t.notes.length + '개'}
+              : (section ? section.name + ' 구간 · ' : '') + t.name + ' 트랙의 노트 ' + count + '개'}
             에 적용합니다.
           </p>
           <button type="button" className="btn" onClick={() => open('events')}>
@@ -66,7 +69,7 @@ export default function NoteDialogs() {
               />
             </label>
           )}
-          <button className="primary" disabled={!sel.size && !t.notes.length}>
+          <button className="primary" disabled={!sel.size && !count}>
             적용
           </button>
         </form>

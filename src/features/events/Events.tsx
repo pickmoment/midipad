@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Trash2, Plus, Check, Crosshair } from 'lucide-react'
 import type { Project, Track } from '@/core/model'
+import { useActiveSection } from '@/features/sections/state'
 import { editPoint, points, type Kind, type Located } from '@/core/editor/events'
 import styles from './Events.module.css'
 
@@ -25,6 +26,7 @@ export default function Events({
   onChange: (p: Project) => void
 }) {
   const [kind, setKind] = useState<Kind>('controller')
+  const section = useActiveSection()
   const [chosen, setChosen] = useState<Located>()
   const [tick, setTick] = useState(String(Math.round(cursor)))
   const [cc, setCC] = useState('64')
@@ -34,8 +36,11 @@ export default function Events({
   const tempo = kind === 'setTempo',
     control = kind === 'controller'
   const items = useMemo(
-    () => points(project, track).filter((e) => e.type === kind),
-    [project, track, kind],
+    () =>
+      points(project, track).filter(
+        (e) => e.type === kind && (!section || (e.tick >= section.start && e.tick < section.end)),
+      ),
+    [project, track, kind, section],
   )
   const same = items.find(
     (e) => e.tick === +tick && (tempo || (e.channel === +channel - 1 && (!control || e.cc === +cc))),
@@ -50,6 +55,11 @@ export default function Events({
   }
   return (
     <div className={styles.root}>
+      {section && (
+        <p>
+          {section.name} · {section.start}–{section.end - 1}틱 · 이벤트는 다음 변경까지 유지됩니다.
+        </p>
+      )}
       <div className={styles.row}>
         {(Object.keys(labels) as Kind[]).map((k) => (
           <button
@@ -85,8 +95,8 @@ export default function Events({
             <input
               required
               type="number"
-              min={tempo ? 1 : 0}
-              max={0xfffffff}
+              min={Math.max(tempo ? 1 : 0, section?.start ?? 0)}
+              max={section ? section.end - 1 : 0xfffffff}
               value={tick}
               onChange={(e) => setTick(e.target.value)}
             />

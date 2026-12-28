@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Eye, RotateCcw, ArrowLeft, Check, ChevronDown } from 'lucide-react'
-import { buildPrompt, tasks, type PromptOptions } from '@/core/ai/prompt'
+import { buildPrompt, sectionTiming, tasks, type PromptOptions } from '@/core/ai/prompt'
 import { songText } from '@/core/ai/transfer'
+import type { Section } from '@/core/model'
+import { extractSection } from '@/core/sections'
 import { instruments } from '@/core/project'
 import { activeTrack, useProject } from '@/stores/project'
 import { useDraft } from './draft'
@@ -56,17 +58,19 @@ function Select({
   value,
   change,
   auto = true,
+  disabled,
 }: {
   label: string
   items: readonly string[]
   value: string
   change: (next: string) => void
   auto?: boolean
+  disabled?: boolean
 }) {
   return (
     <label>
       {label}
-      <select value={value} onChange={(e) => change(e.target.value)}>
+      <select value={value} disabled={disabled} onChange={(e) => change(e.target.value)}>
         {auto && <option value="">AI 선택</option>}
         {items.map((item) => (
           <option key={item}>{item}</option>
@@ -76,13 +80,17 @@ function Select({
   )
 }
 
-export default function Generate() {
+export default function Generate({ section }: { section?: Section }) {
   const p = useProject((s) => s.project)
   const track = useProject(activeTrack)
   const selection = useProject((s) => s.selection)
   const saved = useDraft((s) => s.options)
-  const initial = useMemo(() => defaults(p), [p])
-  const opts = saved ?? initial
+  const initial = useMemo(() => defaults(p, section), [p, section])
+  const base = saved ?? initial
+  const opts = section ? { ...base, ...sectionTiming(p, section) } : base
+  const index = section ? (p.sections?.findIndex((s) => s.id === section.id) ?? -1) : -1
+  const previous = index > 0 ? p.sections?.[index - 1] : undefined
+  const sources = section ? [...scopes, '선택 구간', ...(previous ? ['이전 구간'] : [])] : scopes
   const [preview, show] = useState(false)
   const [revision, resetPresets] = useState(0)
   const scope = useDraft((s) => s.scope)
@@ -91,28 +99,42 @@ export default function Generate() {
   }
   function suggestScope(task: string) {
     if (!withReference.includes(task)) return 0
+    if (section) {
+      const range = task === '이어쓰기' && previous ? previous : section
+      return p.tracks.some((t) =>
+        t.notes.some((n) => n.start < range.end && n.start + n.duration > range.start),
+      )
+        ? range === section
+          ? 4
+          : 5
+        : 0
+    }
     return selection.size ? 1 : track.notes.length ? 2 : p.tracks.some((t) => t.notes.length) ? 3 : 0
   }
   function change(patch: Partial<PromptOptions>) {
     if (patch.task !== undefined) choose(suggestScope(patch.task))
-    useDraft.setState({ options: { ...opts, ...patch } })
+    useDraft.setState({ options: { ...base, ...patch } })
   }
   const reference = useMemo(() => {
     if (!scope) return { text: '' }
     try {
-      const source = scope === 2 ? { ...p, tracks: [track] } : p
+      const range = scope === 4 ? section : scope === 5 ? previous : undefined
+      if (scope >= 4 && !range) return { text: '' }
+      const source = range ? extractSection(p, range.id) : scope === 2 ? { ...p, tracks: [track] } : p
       return { text: songText(source, scope === 1 ? selection : undefined) }
     } catch (reason) {
       return { text: '', error: (reason as Error).message }
     }
-  }, [p, selection, scope, track])
+  }, [p, selection, scope, track, section, previous])
   const problem =
     reference.error ||
     (opts.bpm && (+opts.bpm < 3.57 || +opts.bpm > 2000) ? 'BPM은 3.57~2000 사이로 입력하세요.' : '') ||
     (opts.bars && (!Number.isInteger(+opts.bars) || +opts.bars < 1 || +opts.bars > 10000)
       ? '길이는 1~10,000마디 사이의 정수로 입력하세요.'
       : '')
-  const prompt = problem ? '' : buildPrompt(opts, reference.text)
+  const prompt = problem
+    ? ''
+    : buildPrompt(opts, reference.text, section ? { project: p, section } : undefined)
   const available = Object.values(instruments).filter(
     (item) => !commonInstruments.includes(item) && !opts.instruments.includes(item),
   )
@@ -183,7 +205,7 @@ export default function Generate() {
             <label>
               참고할 음악
               <select value={scope} onChange={(e) => choose(Number(e.target.value))}>
-                {scopes.map((s, i) => (
+                {sources.map((s, i) => (
                   <option value={i} key={s} disabled={i === 1 && !selection.size}>
                     {s}
                     {i === 1 ? ' (' + selection.size + ')' : i === 2 ? ' · ' + track.name : ''}
@@ -204,7 +226,7 @@ export default function Generate() {
           </div>
           {scope > 0 && reference.text && (
             <div className={styles.reference}>
-              <span>지침에 {scopes[scope]}의 악기와 음표가 포함됩니다.</span>
+              <span>지침에 {sources[scope]}의 악기와 음표가 포함됩니다.</span>
               <CopyButton label="음표만 복사" text={reference.text} />
             </div>
           )}
@@ -223,6 +245,7 @@ export default function Generate() {
                 max="2000"
                 step="any"
                 value={opts.bpm}
+                disabled={!!section}
                 placeholder="AI 선택"
                 onChange={(e) => change({ bpm: e.target.value })}
               />
@@ -231,6 +254,7 @@ export default function Generate() {
               label="박자"
               items={[...new Set([...meters, initial.meter, opts.meter].filter(Boolean))]}
               value={opts.meter}
+              disabled={!!section}
               change={(meter) => change({ meter })}
             />
             <Select label="조성" items={keys} value={opts.key} change={(key) => change({ key })} />
@@ -241,6 +265,7 @@ export default function Generate() {
                 min={1}
                 max={10000}
                 value={opts.bars}
+                disabled={!!section}
                 placeholder="AI 선택"
                 onChange={(e) => change({ bars: e.target.value })}
               />
@@ -285,15 +310,17 @@ export default function Generate() {
               고급 설정 <ChevronDown size={15} />
             </summary>
             <div className={styles.grid}>
-              {advanced.map(([field, label, items]) => (
-                <Select
-                  key={field}
-                  label={label}
-                  items={items}
-                  value={opts[field]}
-                  change={(value) => change({ [field]: value })}
-                />
-              ))}
+              {advanced
+                .filter(([field]) => !section || field !== 'form')
+                .map(([field, label, items]) => (
+                  <Select
+                    key={field}
+                    label={label}
+                    items={items}
+                    value={opts[field]}
+                    change={(value) => change({ [field]: value })}
+                  />
+                ))}
               <label>
                 음역
                 <input

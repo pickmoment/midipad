@@ -17,6 +17,8 @@ import { blank } from '@/core/project'
 import { Btn } from '@/shared/controls'
 import { history, switchProject } from '@/features/project/session'
 import { input } from '@/features/project/files'
+import { useActiveSection, useSections } from '@/features/sections/state'
+import { toggleSectionLoop } from '@/features/sections/actions'
 
 import { useSettings, setSettings } from '@/stores/settings'
 import { useProject } from '@/stores/project'
@@ -28,6 +30,8 @@ export default function Header() {
   const playing = usePlayback((s) => s.playing)
   const recording = usePlayback((s) => s.recording)
   const loop = useSettings((s) => s.loop)
+  const section = useActiveSection()
+  const sectionLoop = useSections((s) => s.loop)
   const metro = useSettings((s) => s.metro)
   const canUndo = useProject((s) => s.past.length > 0)
   const canRedo = useProject((s) => s.future.length > 0)
@@ -46,7 +50,7 @@ export default function Header() {
         </button>
       </div>
       <div className="transport">
-        <Btn icon={SkipBack} label="처음으로 (Home)" click={stop} />
+        <Btn icon={SkipBack} label={section ? '구간 처음으로 (Home)' : '처음으로 (Home)'} click={stop} />
         <Btn
           icon={playing ? Pause : Play}
           label={playing ? '일시 정지 (Space)' : '재생 (Space)'}
@@ -64,9 +68,10 @@ export default function Header() {
         </button>
         <Btn
           icon={Repeat2}
-          label="반복 재생"
-          on={loop}
+          label={section ? '선택 구간 반복 재생' : '반복 재생'}
+          on={section ? sectionLoop : loop}
           click={() => {
+            if (section) return toggleSectionLoop()
             setSettings({ loop: !loop })
             if (playing && !recording) play()
           }}

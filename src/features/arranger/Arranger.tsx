@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { Check, Lock, LockOpen, Play, Plus, Shuffle, Square, WandSparkles } from 'lucide-react'
-import { clamp, type Track } from '@/core/model'
+import { clamp, type Track, type Section } from '@/core/model'
+import { useActiveSection } from '@/features/sections/state'
 import { letters } from '@/core/music/scales'
 import type { Flavor } from '@/core/music/harmony'
 import type { Part } from '@/core/music/backing'
@@ -83,6 +84,7 @@ function Settings({ a }: { a: Arrangement }) {
           type="number"
           min={1}
           max={64}
+          disabled={!!a.section}
           inputMode="numeric"
           value={draft ?? a.bars}
           onChange={(e) => setDraft(e.target.value)}
@@ -302,10 +304,28 @@ function Backing({ a }: { a: Arrangement }) {
 }
 
 export default function Arranger() {
-  const a = useArranger()
-  const ready = !a.error && !!a.tracks.length
+  const active = useActiveSection()
+  const [useRange, setRange] = useState(true)
+  const section = useRange ? active : undefined
   return (
     <div className={styles.root}>
+      {active && (
+        <label className={styles.range} style={{ borderLeftColor: active.color }}>
+          <input type="checkbox" checked={useRange} onChange={(e) => setRange(e.target.checked)} />
+          <strong>{active.name} 구간에 맞추기</strong>
+          {useRange && <span>수정한 음표는 남기고 이 구간의 자동 반주만 교체합니다.</span>}
+        </label>
+      )}
+      <Editor section={section} key={section?.id} />
+    </div>
+  )
+}
+
+function Editor({ section }: { section?: Section }) {
+  const a = useArranger(section)
+  const ready = !a.error && !!a.tracks.length
+  return (
+    <>
       <Settings a={a} />
       <Chords a={a} />
       <Backing a={a} />
@@ -328,10 +348,10 @@ export default function Arranger() {
           )}
         </button>
         <button className="primary" disabled={!ready} onClick={a.apply}>
-          <Plus size={17} />
-          트랙 추가
+          {section ? <Check size={17} /> : <Plus size={17} />}
+          {section ? '구간 적용' : '트랙 추가'}
         </button>
       </div>
-    </div>
+    </>
   )
 }

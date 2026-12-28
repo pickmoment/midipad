@@ -1,0 +1,103 @@
+.root {
+  overflow-wrap: anywhere;
+}
+dialog:has(.matrix) {
+  width: min(820px, 95vw);
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.top button {
+  flex: none;
+  color: var(--mint);
+  background: #63e4bf12;
+}
+.matrix {
+  width: 100%;
+  font-size: 12px;
+  border-spacing: 4px;
+}
+.matrix th {
+  min-width: 70px;
+  max-width: 105px;
+  font-weight: 550;
+  background: var(--panel);
+}
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+}
+.matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.matrix thead th:first-child {
+  z-index: 2;
+}
+.matrix button {
+  width: 100%;
+  min-height: 34px;
+  white-space: normal;
+  flex-direction: column;
+  padding: 4px;
+  gap: 3px;
+}
+.matrix td button {
+  color: var(--mint);
+  background: #63e4bf12;
+}
+.matrix td button[aria-pressed='true'] {
+  background: #ffffff04;
+  color: var(--muted);
+}
+.matrix td button:hover {
+  background: #ffffff14;
+}
+.rows {
+  max-height: 48dvh;
+  overflow-y: auto;
+}
+.channel {
+  border-top: 1px solid var(--line);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1.3fr) 36px;
+  gap: 8px;
+  padding-block: 12px;
+}
+.channel strong,
+.channel small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.channel strong {
+  margin-bottom: 4px;
+}
+.channel button {
+  height: 32px;
+  background: #ffffff08;
+}
+.channel button[aria-pressed='true'] {
+  background: #ffab751c;
+  color: #ffab75;
+}
+.channel input {
+  min-width: 0;
+  accent-color: var(--mint);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+.actions button:last-child {
+  margin-left: auto;
+}

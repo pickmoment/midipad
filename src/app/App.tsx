@@ -13,6 +13,8 @@ import Header from '@/features/transport/Header'
 import StatusBar from '@/features/transport/StatusBar'
 import TrackPanel from '@/features/tracks/TrackPanel'
 import Toolbar from '@/features/editor/Toolbar'
+import { useSections } from '@/features/sections/state'
+import { SectionPanel } from '@/features/sections/SectionPanel'
 import EditorRoll from '@/features/piano-roll/EditorRoll'
 import KeyboardPanel from '@/features/keyboard/KeyboardPanel'
 import Dialogs from './Dialogs'
@@ -20,6 +22,7 @@ export default function App() {
   const [drag, setDrag] = useState(false)
   const projectKey = useProject((s) => s.project.tracks[0].id)
   const panel = useEditor((s) => s.panel)
+  const expanded = useSections((s) => s.expanded)
   const master = useSettings((s) => s.master)
   useEffect(() => {
     audio.setVolume(master)
@@ -31,6 +34,7 @@ export default function App() {
     <main
       className="app"
       onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         if (useEditor.getState().dialog === 'transcribe') return
         setDrag(true)
@@ -62,6 +66,7 @@ export default function App() {
         {panel && <TrackPanel />}
         <section className="editor">
           <Toolbar />
+          {expanded && <SectionPanel />}
           <EditorRoll key={projectKey} />
         </section>
       </div>

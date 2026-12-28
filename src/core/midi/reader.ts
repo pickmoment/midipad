@@ -1,5 +1,16 @@
 import { parseMidi, type MidiData, type MidiEvent } from 'midi-file'
-import { colors, uid, type Track, type Note, type Project, DEFAULT_BPM } from '../model'
+import {
+  barTicks,
+  colors,
+  uid,
+  type Track,
+  type Note,
+  type Project,
+  type Section,
+  DEFAULT_BPM,
+} from '../model'
+import { scoreEnd } from '../project'
+import { checkedSections } from '../sections'
 import { displayName, bpmOf, isMusicTrack } from './shared'
 function importTrack(events: MidiEvent[], sourceIndex: number, index: number): Track {
   const channel =
@@ -56,6 +67,36 @@ function importTrack(events: MidiEvent[], sourceIndex: number, index: number): T
   }
 }
 
+// Remove only successfully decoded MidiPad markers. This happens before
+// importTrack assigns sourceOrder, so re-export never doubles a marker.
+function takeMarkers(p: Project, events: MidiEvent[]) {
+  const sections: Section[] = []
+  const remaining: MidiEvent[] = []
+  let tick = 0,
+    skipped = 0
+  for (const e of events) {
+    tick += e.deltaTime
+    if (e.type === 'marker') {
+      const m = /^(.+) \[MidiPad:(\d+):(#[\da-f]{6})\]$/i.exec(displayName(e.text))
+      if (m) {
+        sections.push({ id: uid(), start: tick, end: tick + Number(m[2]), name: m[1], color: m[3] })
+        skipped += e.deltaTime
+        continue
+      }
+    }
+    if (skipped + e.deltaTime > 0x0fffffff) return events
+    remaining.push(skipped ? { ...e, deltaTime: e.deltaTime + skipped } : e)
+    skipped = 0
+  }
+  if (!sections.length) return events
+  try {
+    p.sections = checkedSections(p, sections)
+    return remaining
+  } catch {
+    return events
+  }
+}
+
 export function readMidi(bytes: Uint8Array, name: string): Project {
   let source: MidiData
   try {
@@ -87,6 +128,7 @@ export function readMidi(bytes: Uint8Array, name: string): Project {
     numerator: 4,
     denominator: 4,
   }
+  let ending = 0
   tracks.forEach((events, index) => {
     let tick = 0
     for (const e of events) {
@@ -105,9 +147,17 @@ export function readMidi(bytes: Uint8Array, name: string): Project {
       }
       // Keep SysEx and unknown metadata serializable through JSON autosaves.
       if ('data' in e) e.data = Array.from(e.data)
+      if (index === 0 && e.type === 'endOfTrack') ending = tick
     }
+  })
+  if (tracks[0].some((e) => e.type === 'marker')) tracks[0] = takeMarkers(project, tracks[0])
+  tracks.forEach((events, index) => {
     if (isMusicTrack(events)) project.tracks.push(importTrack(events, index, project.tracks.length))
   })
   if (!project.tracks.length) project.tracks.push(importTrack(tracks[0], 0, 0))
+  if (project.sections && ending > scoreEnd(project)) {
+    const bars = ending / barTicks(project)
+    if (Number.isInteger(bars) && bars <= 10000) project.minBars = bars
+  }
   return project
 }

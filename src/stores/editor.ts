@@ -5,6 +5,7 @@ export type Tool = 'draw' | 'select' | 'erase' | 'split' | 'pan'
 export const titles = {
   file: '프로젝트',
   export: '내보내기',
+  sectionMix: '구간 믹서',
   composer: '빠른 입력',
   arranger: '작곡 도우미',
   ai: 'AI 작곡',

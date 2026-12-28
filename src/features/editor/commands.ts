@@ -6,6 +6,7 @@ import { close, notify, setEditor } from '@/stores/editor'
 import { cursor, tick, pause, usePlayback } from '@/stores/playback'
 import { useSettings, stepTicks } from '@/stores/settings'
 import { commit, patch } from '../project/session'
+import { activeSection, sectionNotes } from '@/features/sections/state'
 
 let clipboard: { track: Track; notes: Note[]; ppq: number }[] = []
 function context() {
@@ -30,20 +31,29 @@ export function insert(notes: Note[], replace = false) {
   select(new Set(items.map((n) => n.id)))
 }
 export function onNote(n: Note, advance: boolean) {
+  const section = activeSection()
+  if (section) {
+    if (advance && n.start === section.end) n = { ...n, start: section.start }
+    if (n.start < section.start || n.start >= section.end) return
+    n = { ...n, duration: Math.min(n.duration, section.end - n.start) }
+  }
   const { p: song, t } = context(),
     track = song.tracks.find((a) => a.id === t.id)
   if (!track) return
   commit(patchTrack(song, t.id, { notes: [...track.notes, { ...n, channel: t.channel }] }), true)
   if (advance) {
     if (usePlayback.getState().playing) pause()
-    tick(n.start + n.duration)
+    const next = n.start + n.duration
+    tick(section && next >= section.end ? section.start : next)
   }
 }
 export function apply(action: EditAction, amount?: number) {
   const { p, t, sel } = context()
   const step = stepTicks(p.ppq, useSettings.getState().division)
   const total = p.tracks.reduce((sum, tr) => sum + tr.notes.length, 0)
-  const ids = sel.size ? sel : new Set(t.notes.map((n) => n.id))
+  const section = activeSection()
+  const ids = sel.size ? sel : new Set(sectionNotes(t.notes, section).map((n) => n.id))
+  if (section && !ids.size) return notify('이 구간의 현재 트랙에는 노트가 없습니다.')
   if (action === 'repeat' && ids.size * (amount ?? 1) + total > MAX_NOTES) {
     notify('반복 후 노트 수가 20만 개를 넘습니다.')
     return

@@ -1,4 +1,4 @@
-import { uid, type Note } from '../model'
+import { MAX_NOTES, uid, type Note } from '../model'
 import { makeNote } from './note'
 // Each row is a 16-step bar. Lowercase hits are softer ghost notes.
 const patterns = new Map<string, [number, string][]>([
@@ -53,6 +53,37 @@ export function drumPattern(preset: string, ppq: number, start = 0, bar = ppq * 
           hits[i] === 'X' ? 108 : 68,
         ),
       )
+    }
+  }
+  return notes
+}
+
+// Repeat a one-bar pattern at its original position, retaining rests and
+// trimming the final partial bar. An optional fill replaces the last four steps.
+export function fillDrums(hits: Note[], start: number, end: number, bar: number, ending: boolean) {
+  const count = Math.ceil((end - start) / bar)
+  if (bar < 1 || count > 10000 || count * hits.length > MAX_NOTES)
+    throw Error('드럼 패턴이 너무 깁니다. 구간을 줄여 주세요.')
+  const notes: Note[] = []
+  const fillStart = ending ? Math.max(start, end - bar / 4) : end
+  for (let i = 0; i < count; i++) {
+    for (const hit of hits) {
+      const at = Math.round(hit.start + i * bar)
+      if (at >= fillStart) continue
+      notes.push({ ...hit, id: uid(), start: at, duration: Math.min(hit.duration, end - at) })
+    }
+  }
+  if (ending) {
+    for (const [j, pitch] of [38, 38, 47, 45].entries()) {
+      const at = Math.round(fillStart + (j * (end - fillStart)) / 4)
+      if (at >= end) continue
+      notes.push({
+        id: uid(),
+        start: at,
+        duration: Math.min(end - at, Math.max(1, Math.round(bar / 32))),
+        pitch,
+        velocity: 85 + j * 10,
+      })
     }
   }
   return notes

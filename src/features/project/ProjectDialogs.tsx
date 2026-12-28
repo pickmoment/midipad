@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { blank } from '@/core/project'
 import { demo } from '@/core/demo'
+import { useActiveSection } from '@/features/sections/state'
 import { commit, switchProject, useSession } from '@/features/project/session'
 import { input, output, save } from '@/features/project/files'
 import { useEditor, close } from '@/stores/editor'
@@ -23,6 +24,7 @@ import { open } from '@/stores/playback'
 
 export default function ProjectDialogs() {
   const p = useProject((s) => s.project)
+  const section = useActiveSection()
   const dialog = useEditor((s) => s.dialog)
   const recent = useSession((s) => s.recent)
   const busy = useEditor((s) => s.busy)
@@ -131,6 +133,25 @@ export default function ProjectDialogs() {
             {busy ? '오디오 만드는 중…' : '오디오 파일 · 최대 10분'}
             <kbd>.wav</kbd>
           </button>
+          {section && (
+            <>
+              <p style={{ color: section.color, overflowWrap: 'anywhere' }}>
+                {section.name} 구간만 내보내기
+              </p>
+              <button disabled={busy} onClick={() => output('mid', section.id)}>
+                <FileMusic />
+                선택 구간 MIDI<kbd>.mid</kbd>
+              </button>
+              <button disabled={busy} onClick={() => output('wav', section.id)}>
+                <AudioLines />
+                선택 구간 오디오<kbd>.wav</kbd>
+              </button>
+              <button disabled={busy} onClick={() => output('txt', section.id)}>
+                <FileText />
+                선택 구간 멀티트랙 텍스트<kbd>.txt</kbd>
+              </button>
+            </>
+          )}
           <p>
             표준 MIDI에는 모든 트랙이 포함됩니다. 트랙 볼륨과 음소거, 솔로 설정은 프로젝트와 WAV에
             반영됩니다.

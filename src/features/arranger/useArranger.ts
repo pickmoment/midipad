@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio } from '@/core/audio/player'
-import { barTicks, clamp } from '@/core/model'
+import { barTicks, clamp, type Section } from '@/core/model'
+import { chordRange, sectionBars } from '@/core/sections'
 import { arrangeProject, melodySource, previewProject } from '@/core/music/arrangement'
 import type { Part } from '@/core/music/backing'
 import {
@@ -33,37 +34,51 @@ type Options = {
 const swings = { pop: 0, ballad: 0, jazz: 85, lofi: 58, bossa: 0, house: 0, citypop: 12, cinematic: 0 }
 const splitChords = (text: string) => text.split(/[\s|,]+/).filter(Boolean)
 
-export function useArranger() {
+export function useArranger(section?: Section) {
   const project = useProject((s) => s.project)
   const track = useProject(activeTrack)
   const selection = useProject((s) => s.selection)
   const bar = barTicks(project)
   const [position] = useState(cursor)
   const sources = useMemo(
-    () => melodySource(track, selection, position, bar),
-    [track, selection, position, bar],
+    () => melodySource(track, selection, position, bar, section),
+    [track, selection, position, bar, section],
   )
   const hasSelection = sources.selection.length > 0
   const hasTrack = sources.track.length > 0
+  const saved = section?.arrangement
   const [options, setOptions] = useState<Omit<Options, 'progression'>>(() => ({
-    root: useSettings.getState().root,
-    mode: useSettings.getState().mode,
-    flavor: 'pop',
-    source: hasSelection ? 'selection' : hasTrack ? 'track' : 'none',
-    bars: hasSelection ? sources.selectedBars : 4,
-    parts: ['keys', 'bass', 'drums'],
-    smooth: true,
-    density: 60,
-    swing: 0,
+    root: saved?.root ?? useSettings.getState().root,
+    mode: saved?.mode ?? useSettings.getState().mode,
+    flavor: saved?.flavor ?? 'pop',
+    source:
+      section && track.generated?.source === 'arranger'
+        ? 'none'
+        : hasSelection
+          ? 'selection'
+          : hasTrack
+            ? 'track'
+            : 'none',
+    bars: section ? sectionBars(project, section) : hasSelection ? sources.selectedBars : 4,
+    parts: saved?.parts ?? ['keys', 'bass', 'drums'],
+    smooth: saved?.smooth ?? true,
+    density: saved?.density ?? 60,
+    swing: saved?.swing ?? 0,
   }))
-  const [manual, setManual] = useState<string | null>(null)
+  const [manual, setManual] = useState<string | null>(() =>
+    saved ? chordRange(saved.symbols, options.bars).join(' | ') : null,
+  )
   const [version, setVersion] = useState(0)
-  const [variation, setVariation] = useState(0)
+  const [variation, setVariation] = useState(saved?.variation ?? 0)
   const [activeBar, setActiveBar] = useState(-1)
   const chordVoices = useRef<(() => void)[]>([])
   const { root, mode, source, flavor, bars, smooth, density, swing, parts } = options
-  const startIndex = source === 'selection' ? sources.selectedBar : sources.cursorBar
-  const start = Math.round(startIndex * bar)
+  const startIndex = section
+    ? Math.floor(section.start / bar)
+    : source === 'selection'
+      ? sources.selectedBar
+      : sources.cursorBar
+  const start = section?.start ?? Math.round(startIndex * bar)
   const melody = sources[source]
   const progression = useMemo(
     () =>
@@ -74,26 +89,36 @@ export function useArranger() {
   const { arrangement, error } = useMemo(() => {
     try {
       return {
-        arrangement: arrangeProject(project, {
-          symbols,
-          start,
-          flavor,
-          parts,
-          smooth,
-          density,
-          swing,
-          variation,
-        }),
+        arrangement: arrangeProject(
+          project,
+          {
+            root,
+            mode,
+            symbols,
+            start,
+            flavor,
+            parts,
+            smooth,
+            density,
+            swing,
+            variation,
+          },
+          section,
+        ),
         error: '',
       }
     } catch (e) {
       return { error: (e as Error).message }
     }
-  }, [project, symbols, start, flavor, parts, smooth, density, swing, variation])
+  }, [project, section, root, mode, symbols, start, flavor, parts, smooth, density, swing, variation])
   const suggestions = useMemo(() => {
-    if (symbols.length >= 64 || (symbols.length && !arrangement)) return []
-    return nextChords(symbols, root, mode)
-  }, [symbols, root, mode, arrangement])
+    if (symbols.length >= (section ? Math.min(64, bars) : 64)) return []
+    try {
+      return nextChords(symbols, root, mode)
+    } catch {
+      return []
+    }
+  }, [symbols, root, mode, section, bars])
 
   function stopSound() {
     audio.stop()
@@ -110,13 +135,13 @@ export function useArranger() {
     if (patch.flavor) patch.swing = swings[patch.flavor]
     if (text !== undefined) {
       setManual(text)
-      patch.bars = clamp(splitChords(text).length || bars, 1, 64)
+      if (!section) patch.bars = clamp(splitChords(text).length || bars, 1, 64)
     } else if (patch.bars !== undefined) {
       patch.bars = clamp(Math.round(patch.bars) || 1, 1, 64)
       if (manual !== null && symbols.length) {
-        setManual(Array.from({ length: patch.bars }, (_, i) => symbols[i % symbols.length]).join(' | '))
+        setManual(chordRange(symbols, patch.bars).join(' | '))
       } else setManual(null)
-    } else if (patch.source === 'selection' && manual === null) {
+    } else if (!section && patch.source === 'selection' && manual === null) {
       patch.bars = sources.selectedBars
     }
     setOptions({ ...options, ...patch })
@@ -172,16 +197,28 @@ export function useArranger() {
     stop()
     const { result, tracks } = arrangement
     commit(result.project)
-    useProject.setState({ trackId: result.trackId, selection: result.selection })
+    if (!section || track.generated?.source === 'arranger')
+      useProject.setState({ trackId: result.trackId, selection: result.selection })
+    else if (selection.size) {
+      const kept = new Set<string>()
+      for (const t of result.project.tracks)
+        for (const n of t.notes) if (selection.has(n.id)) kept.add(n.id)
+      useProject.setState({ selection: kept })
+    }
     tick(start)
     close()
     const hint = project.tracks.some((t) => t.solo)
       ? '반주를 들으려면 솔로를 해제하세요.'
       : 'Ctrl Z로 취소할 수 있어요.'
-    notify(`반주 ${tracks.length}개 트랙을 추가했어요. ${hint}`)
+    notify(
+      section
+        ? `‘${section.name}’에 반주를 적용했어요. ${hint}`
+        : `반주 ${tracks.length}개 트랙을 추가했어요. ${hint}`,
+    )
   }
   return {
     ...options,
+    section,
     progression,
     locked: manual !== null,
     toggleLock() {

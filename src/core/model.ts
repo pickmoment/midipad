@@ -1,4 +1,16 @@
 import type { MidiData } from 'midi-file'
+import type { SectionArrangement } from './music/sectionArrangement'
+
+/** Optional, non-overlapping song region. Both boundaries are absolute ticks, end exclusive. */
+export interface Section {
+  id: string
+  name: string
+  color: string
+  start: number
+  end: number
+  arrangement?: SectionArrangement
+  mix?: Record<string, { muted: boolean; volume: number }>
+}
 
 export interface Note {
   id: string
@@ -9,6 +21,7 @@ export interface Note {
   channel?: number
   releaseVelocity?: number
   sourceOrder?: [number, number]
+  generated?: string
 }
 export interface Track {
   id: string
@@ -21,6 +34,7 @@ export interface Track {
   volume?: number
   notes: Note[]
   sourceIndex?: number
+  generated?: { source: 'ai' | 'arranger'; part: string }
 }
 export interface Project {
   name: string
@@ -32,6 +46,7 @@ export interface Project {
   keyName?: string
   /** Explicit ending when the score contains trailing silent measures. */
   minBars?: number
+  sections?: Section[]
   tracks: Track[]
   source?: MidiData
 }

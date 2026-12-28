@@ -4,6 +4,7 @@ import { openFile, writeMidi } from '@/services/midi'
 import { useProject, activeTrack } from '@/stores/project'
 import { setEditor, reportError, close } from '@/stores/editor'
 import { copyNote, endTick } from '@/core/project'
+import { extractSection } from '@/core/sections'
 import { switchProject } from './session'
 import { open } from '@/stores/playback'
 
@@ -41,18 +42,18 @@ export async function save(as = false) {
     reportError(e)
   }
 }
-export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection' | 'txt') {
+export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection' | 'txt', sectionId?: string) {
   try {
     setEditor({ busy: true })
     const state = useProject.getState()
-    const p = state.project
+    const p = sectionId ? extractSection(state.project, sectionId) : state.project
     let blob: Blob
     if (kind === 'txt') {
       const { songText } = await import('@/core/ai/transfer')
       blob = new Blob([songText(p)], { type: 'text/plain;charset=utf-8' })
     } else if (kind === 'wav') {
       const { renderWav } = await import('@/core/audio/wav')
-      blob = await renderWav(p, endTick(p))
+      blob = await renderWav(p, sectionId && p.sections?.length ? p.sections[0].end : endTick(p))
     } else if (kind === 'midipad') blob = new Blob([JSON.stringify(p)], { type: 'application/json' })
     else {
       let song = p
@@ -63,6 +64,7 @@ export async function output(kind: 'wav' | 'mid' | 'midipad' | 'selection' | 'tx
         song = {
           ...p,
           source: undefined,
+          sections: undefined,
           tracks: [{ ...t, sourceIndex: undefined, notes: selected.map((n) => copyNote(n, -first)) }],
         }
       }

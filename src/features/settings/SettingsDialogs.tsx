@@ -1,5 +1,6 @@
 import {
   Hand,
+  PanelsTopLeft,
   Mic,
   Music2,
   AudioLines,
@@ -10,6 +11,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { clamp } from '@/core/model'
+import { toggleSections } from '@/features/sections/actions'
 import { Level } from '@/shared/controls'
 import { shortcuts } from '@/features/editor/tools'
 import { TrackIcon } from '@/features/tracks/icon'
@@ -37,6 +39,14 @@ export default function SettingsDialogs() {
     <>
       {dialog === 'more' && (
         <div className="menu">
+          <button
+            onClick={() => {
+              close()
+              toggleSections()
+            }}
+          >
+            <PanelsTopLeft />곡 구성 · 섹션 편집기
+          </button>
           <button onClick={() => open('arranger')}>
             <ListMusic />
             작곡 도우미
@@ -72,7 +82,7 @@ export default function SettingsDialogs() {
           </button>
           <button
             onClick={() => {
-              setZoom(clamp(zoom * 1.25, 0.35, 6))
+              setZoom(Math.min(zoom * 1.25, 6))
               close()
             }}
           >
@@ -81,7 +91,7 @@ export default function SettingsDialogs() {
           </button>
           <button
             onClick={() => {
-              setZoom(clamp(zoom / 1.25, 0.35, 6))
+              setZoom(clamp(zoom / 1.25, Math.min(zoom, 0.35), 6))
               close()
             }}
           >
@@ -129,6 +139,10 @@ export default function SettingsDialogs() {
           <p>
             빈 칸을 클릭하거나 드래그해 음을 그립니다. 위쪽 눈금자를 눌러 재생 위치를 바꾸고 아래의 점을
             드래그해 세기를 조절하세요.
+          </p>
+          <p>
+            곡 구성은 필요할 때만 여세요. 구간을 누르면 그 안에서 재생하고 두 번 누르면 화면에 맞춥니다.
+            전체 곡을 누르거나 패널을 닫으면 구간 선택이 풀립니다.
           </p>
         </>
       )}

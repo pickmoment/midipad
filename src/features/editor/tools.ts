@@ -24,6 +24,7 @@ export const actions: [EditAction, string, number?, number?, number?][] = [
 export const shortcuts = [
   ['재생 / 일시 정지', 'Space'],
   ['처음으로', 'Home'],
+  ['곡 구성에서 이전 / 다음 구간', 'PgUp / PgDn'],
   ['파일 열기 / 저장', 'Ctrl O / S'],
   ['실행 취소 / 다시 실행', 'Ctrl Z / Shift Z'],
   ['도구 바꾸기', '1 – 5'],

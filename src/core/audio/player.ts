@@ -31,25 +31,30 @@ function play(
   metronome: boolean,
   onTick: (tick: number) => void,
   onEnd: () => void,
+  repeatFrom = startTick,
 ) {
   stop()
-  const offset = tickToSeconds(p, startTick)
+  // A resumed section plays its remaining beats once, then loops the full range.
+  const first = loop ? repeatFrom : startTick
+  const offset = tickToSeconds(p, first)
+  const skipped = tickToSeconds(p, startTick) - offset
   const length = tickToSeconds(p, endTick) - offset
   if (!(length > 0)) return onEnd()
   // A seek to within a few ticks of the end must not create a sub-ms loop.
   if (length < 0.025) loop = false
   const { ctx, bus } = unlock()
   const synth = new Synth(ctx, bus)
-  const cues = makeScore(p, startTick, endTick)
-  const origin = ctx.currentTime + 0.022
+  const cues = makeScore(p, first, endTick)
+  const initial = skipped ? makeScore(p, startTick, endTick) : cues
+  const origin = ctx.currentTime + 0.022 - skipped
   let cycle = 0,
     next = 0
   // Only schedule clicks up to the lookahead boundary. Recording can have
   // an open-ended transport without allocating a beat array.
   const beat = (p.ppq * 4) / p.denominator
-  const firstBeat = Math.ceil(startTick / beat)
+  const firstBeat = Math.ceil(first / beat)
   let clickCycle = 0,
-    click = firstBeat
+    click = Math.ceil(startTick / beat)
   function clicks(now: number, elapsed: number) {
     if (firstBeat * beat >= endTick) return
     const current = Math.floor(elapsed / length)
@@ -85,7 +90,7 @@ function play(
   // Schedule ahead against the audio clock. Timer drift never moves a note.
   function pump() {
     const now = ctx.currentTime
-    const elapsed = Math.max(0, now - origin)
+    const elapsed = Math.max(skipped, now - origin)
     if (!loop && elapsed >= length) {
       clearInterval(timer)
       cancel = undefined
@@ -99,13 +104,13 @@ function play(
       next = 0
     }
     while (cues.length) {
-      if (next >= cues.length) {
+      if (next >= (cycle ? cues : initial).length) {
         if (!loop) break
         next = 0
         cycle++
       }
-      const cue = cues[next]
-      const due = origin + (cycle ? cycle * length : 0) + cue.time
+      const cue = (cycle ? cues : initial)[next]
+      const due = origin + (cycle ? cycle * length : skipped) + cue.time
       if (due > now + 0.13) break
       if (due >= now - 0.06) synth.sound(cue, Math.max(due, now))
       next++

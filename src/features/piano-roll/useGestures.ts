@@ -80,7 +80,7 @@ export function useGestures(
       return
     }
     if (e.ctrlKey || e.metaKey) {
-      const next = clamp(zoom * Math.exp(-e.deltaY * 0.004), 0.35, 6)
+      const next = clamp(zoom * Math.exp(-e.deltaY * 0.004), Math.min(zoom, 0.35), 6)
       const dx = Math.max(0, e.clientX - x - keys) / px
       setZoom(next)
       setOffset(Math.max(0, left + dx * (1 - zoom / next)))
@@ -228,7 +228,11 @@ export function useGestures(
     if (touches.current.size >= 2) {
       const [a, b] = touches.current.values(),
         s = pinch.current
-      const next = clamp((s.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / s.distance, 0.35, 6)
+      const next = clamp(
+        (s.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / s.distance,
+        Math.min(s.zoom, 0.35),
+        6,
+      )
       setZoom(next)
       panY(s.mid + ((a.y + b.y) / 2 - s.middle.y) / row)
       setOffset(

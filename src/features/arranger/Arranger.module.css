@@ -21,6 +21,24 @@
 .settings {
   grid-template-columns: minmax(0, 2.4fr) 1.2fr 0.9fr 0.9fr 0.85fr;
 }
+.range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 7px;
+  border-left: 3px solid;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.range strong {
+  color: var(--text);
+}
+.range span {
+  margin-left: auto;
+}
 .settings label {
   min-width: 0;
 }
